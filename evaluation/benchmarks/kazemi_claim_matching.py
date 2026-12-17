@@ -7,8 +7,18 @@ from rank_bm25 import BM25Okapi
 
 from evaluation import kazemi
 from evaluation.bm25 import tokenize
+
 from ._shared import (
-    METHODS, RESAMPLES, SEED, Pool, bootstrap_means, interval, rank_metrics, save, table, wilson,
+    METHODS,
+    RESAMPLES,
+    SEED,
+    Pool,
+    bootstrap_means,
+    interval,
+    rank_metrics,
+    save,
+    table,
+    wilson,
 )
 
 COSINE_CUTOFF = 0.907  # The published local calibration, independent of current app settings.

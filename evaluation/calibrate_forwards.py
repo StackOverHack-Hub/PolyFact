@@ -3,7 +3,8 @@
 Run after run_eval.py (it reads Param 2 rows of outputs.csv). Kazemi pairs measure claim-vs-claim
 similarity; forwards vs fact-check headlines score lower, so the bands are set on forwards.
 """
-import csv, json
+import csv
+import json
 from pathlib import Path
 
 HERE = Path(__file__).parent

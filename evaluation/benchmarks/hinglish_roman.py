@@ -5,9 +5,21 @@ import random
 import numpy as np
 
 from src.embed import CACHE
+
 from ._shared import (
-    EN, HI, METHODS, SEED, Pool, bitext, bootstrap_means, interval,
-    rank_metrics, read_in22, save, table, wilson,
+    EN,
+    HI,
+    METHODS,
+    SEED,
+    Pool,
+    bitext,
+    bootstrap_means,
+    interval,
+    rank_metrics,
+    read_in22,
+    save,
+    table,
+    wilson,
 )
 
 

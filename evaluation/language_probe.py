@@ -1,5 +1,12 @@
-import json, urllib.request, math, sys
-import os; from dotenv import load_dotenv; load_dotenv(); key=os.environ['BHARATGEN_API_KEY']
+import json
+import math
+import os
+import urllib.request
+
+from dotenv import load_dotenv
+
+load_dotenv()
+key = os.environ["BHARATGEN_API_KEY"]
 L={
 "en":"The government is giving free laptops to all students",
 "as":"চৰকাৰে সকলো ছাত্ৰ-ছাত্ৰীক বিনামূলীয়াকৈ লেপটপ দিছে",

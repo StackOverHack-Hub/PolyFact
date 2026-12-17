@@ -1,5 +1,6 @@
 """Run python -m src.index after updating data/factchecks.jsonl."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,8 +12,9 @@ if __name__ == "__main__" and not __package__:
 
 from src.clean import clean
 from src.embed import ROOT, embed
+from src.vectorstore import NumpyStore, QdrantStore
 
-DATA = ROOT / "data"
+DATA = Path(os.getenv("POLYFACT_DATA_DIR") or ROOT / "data")
 
 
 def corpus():
@@ -39,17 +41,26 @@ class Index:
         with np.load(DATA / "index.npz") as index:
             if index["ids"].tolist() != [row["id"] for row in self.rows]:
                 raise ValueError("Corpus changed. Rebuild with python -m src.index")
-            self.vectors = index["vectors"]
+            url = os.getenv("QDRANT_URL")
+            self.store = QdrantStore(url) if url else NumpyStore(index["vectors"])
+
+    @property
+    def vectors(self):
+        return self.store.vectors
+
+    @vectors.setter
+    def vectors(self, vectors):
+        self.store = NumpyStore(vectors)
+
+    def ready(self):
+        return bool(self.rows and self.store and self.store.ready(len(self.rows)))
 
     def search(self, queries: list[str], k=5):
         cleaned = [clean(q) for q in queries]
         valid = [i for i, q in enumerate(cleaned) if q]
         results = [[] for _ in queries]
-        matrix = self.vectors.reshape(2 * len(self.rows), -1)
-        for i, vector in zip(valid, embed([cleaned[i] for i in valid])):
-            scores = (matrix @ vector).reshape(-1, 2).max(axis=1).clip(-1, 1)
-            ranking = np.argsort(-scores, kind="stable")[:k]
-            results[i] = [(int(j), float(scores[j])) for j in ranking]
+        for i, vector in zip(valid, embed([cleaned[i] for i in valid], fast=True)):
+            results[i] = self.store.search(vector, k)
         return results
 
 

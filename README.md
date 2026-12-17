@@ -49,7 +49,7 @@ There are exactly two kinds of model calls. Both go to **Param 2 Embedding** (`P
 | 1b | Offline, during evaluation only (not part of the product) | Both sides of the Kazemi et al. claim pairs, the test forwards, the IN22-Gen and IN22-Hinglish benchmark sentences, and the 26 language-probe sentences | `evaluation/kazemi.py`, `evaluation/run_eval.py`, `evaluation/benchmarks/*.py`, `evaluation/language_probe.py` |
 | 2 | At query time | The cleaned forward | `src/match.py` → `Index.search()` |
 
-Nothing else in the product calls a model. BM25 (used only as the evaluation baseline), the forward cleaner and the warnings are plain code, not models. No translation or transliteration model is used. Every embedding is cached on disk by SHA-256 of model + text (`.cache/`), so the same text never goes to the API twice.
+Nothing else in the product calls a model. BM25 (used only as the evaluation baseline), the forward cleaner and the warnings are plain code, not models. No translation or transliteration model is used. The disk cache (`.cache/`) stores embeddings by SHA-256 of model + text. Concurrent requests for the same uncached text can each call the API.
 
 The coding assistants used to write this repository (Claude and OpenAI Codex) are build tools only. They are not part of the product, and the product never calls them.
 
@@ -60,7 +60,7 @@ Tested on Python 3.14 (macOS) with a fresh clone.
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env   # paste your BHARATGEN_API_KEY
-.venv/bin/uvicorn src.app:app --port 8000
+.venv/bin/uvicorn src.app:app --port 8000 --no-proxy-headers --no-access-log
 ```
 
 Open http://127.0.0.1:8000. The corpus (`data/factchecks.jsonl`) and its index (`data/index.npz`) are in the repository, so a fresh clone only needs the API key to embed new forwards.
@@ -71,6 +71,33 @@ To add recent regional checks and rebuild the index, run these commands. The scr
 .venv/bin/python -m src.scrape      # data/factchecks.jsonl
 .venv/bin/python -m src.index       # data/index.npz
 ```
+
+## Production branch
+
+Use `.env.example` as a template for `.env`. Set `BHARATGEN_API_KEY`. Start Redis and Qdrant. When Qdrant is ready, load the bundled index and start the app.
+
+```bash
+docker compose build app
+docker compose up -d qdrant redis
+docker compose run --rm app python -m src.vectorstore migrate
+docker compose up -d --wait app
+curl -f http://localhost:8000/readyz
+```
+
+Repeat these steps after you rebuild the index. Compose keeps the Qdrant collection in a volume. `/healthz` checks the process. `/readyz` also checks the index and vector store.
+
+| Variable | Use or default |
+|---|---|
+| `BHARATGEN_API_KEY` | Required for uncached Param 2 requests |
+| `POLYFACT_DATA_DIR` | Corpus, thresholds and index directory. Defaults to `data/` |
+| `QDRANT_URL` | Use Qdrant instead of local NumPy search. Compose sets this URL |
+| `REDIS_URL` | Share counters across workers. Compose sets this URL. Otherwise each process counts separately |
+| `RATE_PER_MINUTE`, `RATE_PER_DAY` | 20 and 300 match requests per IP in fixed windows |
+| `TRUST_PROXY` | Set to `1` only behind a trusted proxy that overwrites `X-Forwarded-For` |
+| `DAILY_TOKEN_BUDGET` | API tokens per UTC day. `0` means unlimited. Calls in progress can exceed the limit |
+| `SENTRY_DSN` | Enable Sentry error reports without request bodies. Off by default |
+| `WEB_CONCURRENCY` | Gunicorn workers in the container. Defaults to 2 |
+| `POLYFACT_FAKE_EMBED` | Set to `1` for deterministic offline tests. Use a separate test index |
 
 ## Data
 
@@ -104,7 +131,8 @@ Run the benchmark and offline tests from the project root. The benchmark keeps t
 
 ```bash
 .venv/bin/python -m evaluation.run_eval
-.venv/bin/python -m unittest evaluation.test_polyfact evaluation.test_run_eval evaluation.test_scrape
+.venv/bin/python -m pip install -r requirements-dev.txt
+POLYFACT_FAKE_EMBED=1 .venv/bin/python -m unittest discover -s evaluation -p "test_*.py" -t .
 ```
 
 To repeat the separate calibration experiments, use `python -m evaluation.kazemi` for the claim pairs or `python -m evaluation.calibrate_forwards` for the test forwards. The latter rewrites `data/thresholds.json` using the most recent benchmark output.
@@ -193,7 +221,7 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 ## Repository layout
 
 ```
-src/            clean.py, embed.py (only model client), index.py, match.py, scrape.py, app.py, static/index.html
+src/            clean.py, embed.py, index.py, vectorstore.py, match.py, scrape.py, app.py, ops.py, static/index.html
 data/           factchecks.jsonl, index.npz, thresholds.json
 evaluation/     queries.csv, outputs.csv, results.md, run_eval.py, bm25.py,
                 kazemi.py, kazemi_results.md, calibrate_forwards.py, forward_calibration.md,

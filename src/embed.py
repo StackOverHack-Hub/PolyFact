@@ -2,37 +2,56 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import time
+from contextlib import closing
+from pathlib import Path
 
 import numpy as np
 import requests
 from dotenv import load_dotenv
 
+from src.ops import incr
+
 ROOT = Path(__file__).resolve().parents[1]
-load_dotenv(ROOT / ".env")
+if os.getenv("POLYFACT_FAKE_EMBED") != "1":
+    load_dotenv(ROOT / ".env")
 MODEL = "param2-embedding"
 ENDPOINT = "https://api-3cf4b59f.bharatgen.com/v1/embeddings"
 CACHE = ROOT / ".cache"
 DIM = 2048
 
 
-def _request(session, texts):
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+def _tokens(amount=0):
+    # UTC days start at multiples of 86400 seconds since the Unix epoch.
+    return incr(f"polyfact:tokens:{int(time.time()) // 86400}", amount, 86400)
+
+
+def _request(session, texts, fast=False):
     key = os.getenv("BHARATGEN_API_KEY")
     if not key:
         raise RuntimeError("Missing BHARATGEN_API_KEY for uncached text")
     headers = {"Authorization": f"Bearer {key}", "User-Agent": "polyfact/0.1"}
-    for attempt in range(6):
+    timeout, attempts = ((5, 10), 2) if fast else ((10, 100), 6)
+    budget = int(os.getenv("DAILY_TOKEN_BUDGET") or 0)
+    for attempt in range(attempts):
+        if budget and _tokens() >= budget:
+            raise BudgetExceeded("Daily search budget reached. Try again tomorrow.")
         status, tokens, retry_after = 0, None, 0
         try:
-            response = session.post(ENDPOINT, headers=headers, timeout=(10, 100),
+            response = session.post(ENDPOINT, headers=headers, timeout=timeout,
                                     json={"model": MODEL, "input": texts}, allow_redirects=False)
             status = response.status_code
             if status == 200:
                 payload = response.json()
                 usage = payload.get("usage") or {}
                 tokens = usage.get("total_tokens", usage.get("prompt_tokens"))
+                if tokens:
+                    _tokens(tokens)
                 data = sorted(payload["data"], key=lambda item: item.get("index", 0))
                 matrix = np.asarray([item["embedding"] for item in data], dtype=np.float32)
                 norms = np.linalg.norm(matrix, axis=1, keepdims=True)
@@ -53,23 +72,47 @@ def _request(session, texts):
         finally:
             with (CACHE / "usage.jsonl").open("a") as log:
                 print(json.dumps(dict(status=status, inputs=len(texts), tokens=tokens)), file=log)
-        if attempt < 5:
+        if fast and retry_after > 1:
+            break
+        if attempt + 1 < attempts:
             time.sleep(max(2 ** attempt, retry_after))
     raise RuntimeError(f"Param 2 unavailable after retries (HTTP {status or 'network error'})")
 
 
-def embed(texts: list[str]) -> np.ndarray:
+def _fake(texts):
+    matrix = np.empty((len(texts), DIM), dtype=np.float32)
+    for row, text in zip(matrix, texts):
+        seed = int.from_bytes(hashlib.sha256(text.encode()).digest(), "big")
+        row[:] = np.random.default_rng(seed).standard_normal(DIM, dtype=np.float32)
+        row /= np.linalg.norm(row)
+    return matrix
+
+
+def _init_cache(db):
+    # Concurrent first opens can return SQLITE_BUSY on the WAL switch even with a busy timeout.
+    for attempt in range(5):
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+            break
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY or attempt == 4:
+                raise
+            time.sleep(0.01)
+    db.execute("CREATE TABLE IF NOT EXISTS emb (key BLOB PRIMARY KEY, vector BLOB)")
+
+
+def embed(texts: list[str], fast=False) -> np.ndarray:
     """Return L2-normalized rows in input order. A cache hit needs no API key."""
+    if os.getenv("POLYFACT_FAKE_EMBED") == "1":
+        return _fake(texts)
     CACHE.mkdir(exist_ok=True)
     keys = [hashlib.sha256((MODEL + text).encode()).digest() for text in texts]
     unique = dict(zip(keys, texts))
     vectors = {}
-    with sqlite3.connect(CACHE / "emb.sqlite", timeout=600) as db, requests.Session() as session:
-        db.execute("CREATE TABLE IF NOT EXISTS emb (key BLOB PRIMARY KEY, vector BLOB)")
+    with closing(sqlite3.connect(CACHE / "emb.sqlite", timeout=10)) as db, requests.Session() as session:
+        _init_cache(db)
         items = list(unique)
         for start in range(0, len(items), 32):
-            # Serialize cache misses across simultaneous searches and index builds.
-            db.execute("BEGIN IMMEDIATE")
             missing = []
             for key in items[start:start + 32]:
                 hit = db.execute("SELECT vector FROM emb WHERE key=?", (key,)).fetchone()
@@ -78,9 +121,10 @@ def embed(texts: list[str]) -> np.ndarray:
                 else:
                     missing.append(key)
             if missing:
-                batch = _request(session, [unique[key] for key in missing])
-                for key, vector in zip(missing, batch):
-                    vectors[key] = vector
-                    db.execute("INSERT INTO emb VALUES (?, ?)", (key, vector.tobytes()))
-            db.commit()
+                batch = _request(session, [unique[key] for key in missing], fast=fast)
+                # No write transaction during the request. Another worker may have filled the same key.
+                with db:
+                    for key, vector in zip(missing, batch):
+                        vectors[key] = vector
+                        db.execute("INSERT OR IGNORE INTO emb VALUES (?, ?)", (key, vector.tobytes()))
     return np.asarray([vectors[k] for k in keys], dtype=np.float32).reshape(-1, DIM)
