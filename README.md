@@ -40,6 +40,8 @@ The coding assistants used to write this repository (Claude and OpenAI Codex) ar
 
 ## Run it
 
+Tested on Python 3.14 (macOS) with a fresh clone.
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env   # paste your BHARATGEN_API_KEY
@@ -100,9 +102,9 @@ Embeddings win most where keywords cannot help: Hindi and Hinglish forwards agai
 
 ### Choosing the "No fact-check found" cutoff
 
-We first calibrated on real WhatsApp tipline data: the human-labelled claim pairs of [Kazemi et al. (2021)](https://zenodo.org/records/4890950) (CC BY 4.0, not copied into this repository). On 1,200 sampled pairs in Bengali, English, Hindi, Malayalam and Tamil, a cutoff of 0.907 separates "Very Similar" pairs with 89.3% precision and 95.4% accuracy on held-out pairs ([`evaluation/kazemi_results.md`](evaluation/kazemi_results.md)). This shows that Param 2 scores mean the same thing across Indian languages.
+We first calibrated on real WhatsApp tipline data: the human-labelled claim pairs of [Kazemi et al. (2021)](https://zenodo.org/records/4890950) (CC BY 4.0, not copied into this repository). On 1,200 sampled pairs in Bengali, English, Hindi, Malayalam and Tamil, a cutoff of 0.907 separates "Very Similar" pairs with 89.3% precision and 95.4% accuracy on held-out pairs ([`evaluation/kazemi_results.md`](evaluation/kazemi_results.md)). On these small per-language samples (26 to 72 held-out pairs each), the scores behaved consistently across languages.
 
-But those pairs compare one claim with another claim. A forward compared with a fact-check headline scores lower, so the Kazemi cutoff would hide most correct answers. We therefore set the bands on the odd rows of our test forwards and report them on the even rows ([`evaluation/forward_calibration.md`](evaluation/forward_calibration.md)):
+But those pairs compare one claim with another claim. A forward compared with a fact-check headline scores lower, so the Kazemi cutoff would hide most correct answers. We therefore set the bands on the odd rows of our test forwards and report them on the even rows. LOW was first set at 90% dev recall; after one manual spot-check (a correct Hinglish match fell just below it) we moved it to 95% dev recall, once. ([`evaluation/forward_calibration.md`](evaluation/forward_calibration.md)):
 
 | Split | Found precision | Found coverage | Answerable at or above LOW | Unanswerable marked Found | Unanswerable marked "No fact-check found" |
 |---|---:|---:|---:|---:|---:|
