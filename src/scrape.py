@@ -2,9 +2,11 @@
 import json
 import re
 import time
+from collections import Counter
+from email.utils import parsedate_to_datetime
 from itertools import islice
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import requests
@@ -16,30 +18,52 @@ SESSION.headers["User-Agent"] = "Mozilla/5.0 (compatible; PolyFact/0.1; research
 ROBOTS = {}
 last_request = 0.0
 
+# These editions have working feeds. Newschecker uses ISO codes in its paths.
+EDITIONS = {
+    "as": "assamese", "bn": "bangla", "gu": "gujarati", "kn": "kannada",
+    "ml": "malayalam", "mr": "marathi", "or": "odia", "pa": "punjabi",
+    "ta": "tamil", "te": "telugu", "ur": "urdu",
+}
+NEWS_CHECKER = ("bn", "mr", "gu", "ta", "ml", "pa", "kn", "as", "ur")
+CRESCENDO = ("as", "bn", "gu", "ml", "mr", "or", "ta")
+
 
 def request(url):
     global last_request
     time.sleep(max(0, last_request + 1 - time.monotonic()))
     last_request = time.monotonic()
-    return SESSION.get(url, timeout=35)
+    return SESSION.get(url, timeout=35, allow_redirects=False)
 
 
-def get(url):
+def fetch(url, *, robots=False):
+    # Count redirects against the same rate limit and check their destination.
+    for _ in range(6):
+        if not robots and not rules_for(url).can_fetch("PolyFact", url):
+            raise PermissionError(f"robots.txt disallows {url}")
+        response = request(url)
+        if not response.is_redirect:
+            if not (robots and response.status_code == 404):
+                response.raise_for_status()
+            return response
+        url = urljoin(url, response.headers["Location"])
+    raise requests.TooManyRedirects(url)
+
+
+def rules_for(url):
     origin = urljoin(url, "/")
     if origin not in ROBOTS:
-        response = request(origin + "robots.txt")
+        response = fetch(origin + "robots.txt", robots=True)
         rules = RobotFileParser()
         if response.status_code == 404:
             rules.allow_all = True
         else:
-            response.raise_for_status()
-            rules.parse(response.text.splitlines())
+            rules.parse(response.content.decode("utf-8-sig", errors="replace").splitlines())
         ROBOTS[origin] = rules
-    if not ROBOTS[origin].can_fetch("PolyFact", url):
-        raise PermissionError(f"robots.txt disallows {url}")
-    response = request(url)
-    response.raise_for_status()
-    return response.content
+    return ROBOTS[origin]
+
+
+def get(url):
+    return fetch(url).content
 
 
 def html(data):
@@ -51,7 +75,11 @@ def plain(tag):
 
 
 def paragraph(soup):
-    return next((plain(p)[:500] for p in soup.find_all("p") if plain(p)), "")
+    for p in soup.find_all("p"):
+        text = " ".join(p.get_text(" ", strip=True).split())
+        if text and text.casefold() not in ("claim", "claim:"):
+            return text[:500]
+    return ""
 
 
 def row(key, source, lang, title, excerpt, verdict, date, url):
@@ -59,20 +87,60 @@ def row(key, source, lang, title, excerpt, verdict, date, url):
                 verdict=verdict.strip(), date=date[:10], url=url)
 
 
+def single_label(values):
+    labels = {v.strip() for v in values if isinstance(v, str) and v.strip()
+              and not v.strip().startswith(("http:", "https:"))}
+    return labels.pop() if len(labels) == 1 else ""
+
+
+def claim_review(doc):
+    """Read only a ClaimReview's rating, including reviews in a JSON-LD graph."""
+    def ratings(node):
+        if isinstance(node, list):
+            for part in node:
+                yield from ratings(part)
+        elif isinstance(node, dict):
+            types = node.get("@type")
+            if types == "ClaimReview" or (isinstance(types, list) and "ClaimReview" in types):
+                rating = node.get("reviewRating")
+                if isinstance(rating, dict):
+                    yield rating.get("alternateName")
+            for part in node.values():
+                yield from ratings(part)
+
+    labels = []
+    for script in doc.select('script[type="application/ld+json"]'):
+        try:
+            labels.extend(ratings(json.loads(script.get_text())))
+        except ValueError:
+            continue
+    return single_label(labels)
+
+
+def article_label(url):
+    try:
+        return claim_review(html(get(url)))
+    except (requests.RequestException, PermissionError) as exc:
+        print(f"Cannot read rating for {url}: {exc}")
+        return ""
+
+
 def newschecker(lang):
-    base = "https://newschecker.in" + ("/hi" if lang == "hi" else "")
-    for page in (1, 2):
-        posts = json.loads(get(f"{base}/wp-json/wp/v2/posts?per_page=100&page={page}"))
-        for post in posts:
-            # WordPress exposes the structured ClaimReview rating directly.
-            reviews = post.get("fact_claim") or []
-            if not any(r.get("claimreviewed") for r in reviews):
+    base = "https://newschecker.in" + ("" if lang == "en" else f"/{lang}")
+    pages = ("per_page=100&page=1", "per_page=100&page=2") if lang in ("hi", "en") else ("per_page=50",)
+    for params in pages:
+        for post in wp_posts(base, params):
+            # This REST field supplies the article's ClaimReview alternateName.
+            reviews = [r for r in post.get("fact_claim") or [] if r.get("claimreviewed")]
+            if not reviews:
                 continue  # weekly roundups, not checks of an individual claim
-            labels = {r["assessment"] for r in reviews if r.get("assessment")}
+            label = single_label(r.get("assessment") for r in reviews)
+            if not label and len(reviews) == 1:
+                label = article_label(post["link"])
             title = plain(html(post["title"]["rendered"]))
             excerpt = paragraph(html(post["content"]["rendered"]))
             yield row(f"nc-{post['id']}", "Newschecker", lang, title, excerpt,
-                      labels.pop() if len(labels) == 1 else "", post["date"], post["link"])
+                      label, post["date"], post["link"])
 
 
 def boom_links(lang):
@@ -97,15 +165,7 @@ def boom(lang):
         except requests.RequestException as exc:
             print(f"Skipping {url}: {exc}")
             continue
-        label = ""
-        for script in doc.select('script[type="application/ld+json"]'):
-            try:
-                data = json.loads(script.get_text())
-            except ValueError:
-                continue
-            if isinstance(data, dict) and data.get("@type") == "ClaimReview":
-                label = data.get("reviewRating", {}).get("alternateName", "")
-                break
+        label = claim_review(doc)
         if not label:
             for block in doc.select(".claim-value"):
                 if "Fact Check" in plain(block.select_one(".heading")):
@@ -116,6 +176,81 @@ def boom(lang):
             key = url.rstrip("/").rsplit("-", 1)[-1]
             yield row("boom-" + key, "BOOM", lang, plain(doc.h1), paragraph(article),
                       label, published["content"], url)
+
+
+def regional_feed(source, lang):
+    bangla = source == "BOOM"
+    base = ("https://bangla.boomlive.in/fact-check/" if bangla else
+            f"https://www.vishvasnews.com/{EDITIONS[lang]}/")
+    feed = BeautifulSoup(get(base + ("feed" if bangla else "feed/")), "xml")
+    for item in feed.select("item"):
+        url = plain(item.link)
+        if not url.startswith(base) or (not bangla and "/fact-check-" not in url):
+            continue
+        key = re.search(r"-(\d+)/?$", url) if bangla else re.search(r"[?&]p=(\d+)", plain(item.guid))
+        if not key or not item.pubDate:
+            continue
+        date = parsedate_to_datetime(plain(item.pubDate)).date().isoformat()
+        body = item.find("encoded") or item.description
+        excerpt = paragraph(html(body.get_text())) if body else ""
+        prefix = "boom" if bangla else "vn"
+        yield row(f"{prefix}-{lang}-{key[1]}", source, lang, plain(item.title),
+                  excerpt, article_label(url), date, url)
+
+
+def wp_posts(base, params):
+    for post in json.loads(get(f"{base}/wp-json/wp/v2/posts?{params}")):
+        link = urlsplit(post["link"])
+        if link.scheme == "https" and link.netloc == urlsplit(base).netloc:
+            yield post
+
+
+def wp_row(post, prefix, source, lang, fallback=""):
+    title = plain(html(post["title"]["rendered"]))
+    excerpt = paragraph(html(post["content"]["rendered"]))
+    label = article_label(post["link"]) or fallback
+    return row(f"{prefix}-{lang}-{post['id']}", source, lang, title, excerpt,
+               label, post["date"], post["link"])
+
+
+def crescendo(lang):
+    # Each edition has its own WordPress post IDs. Never use a topic as a rating.
+    base = f"https://{EDITIONS[lang]}.factcrescendo.com"
+    categories = ("False", "Misleading", "Altered", "Missing Context", "True", "Partly False")
+    for post in wp_posts(base, "per_page=35"):
+        classes = post.get("class_list", [])
+        if "category-insight" in classes:
+            continue
+        fallback = single_label(name for name in categories
+                                if "category-" + name.lower().replace(" ", "-") in classes)
+        item = wp_row(post, "fc", "Fact Crescendo", lang, fallback)
+        if item["verdict"]:  # The general posts feed also contains news and explainers.
+            yield item
+
+
+def factly():
+    # Category 308 is Telugu. "Fake News" is the section, not a specific verdict.
+    for post in wp_posts("https://factly.in", "categories=308&per_page=35"):
+        if "category-fake-news" not in post.get("class_list", []):
+            continue
+        review = html(post["content"]["rendered"]).blockquote
+        # The publisher highlights the finding at the end of the claim/fact box.
+        verdict = re.search(r"(తప్పు|ఫేక్|తప్పుదోవ పట్టిస్తుంది|తప్పుదోవ పట్టించే విధంగా ఉంది)\.?$",
+                            plain(review))
+        yield wp_row(post, "factly", "Factly", "te", verdict[1] if verdict else "")
+
+
+def nepal():
+    base = "https://nepalfactcheck.org"
+    categories = json.loads(get(base + "/wp-json/wp/v2/categories?per_page=100"))
+    labels = {c["id"]: c["name"] for c in categories
+              if c["slug"] in ("fake-news", "deceptive-news", "correct-news", "unverified-news")}
+    for post in wp_posts(base, "per_page=50"):
+        classes = post.get("class_list", [])
+        if "category-factcheck" not in classes or "category-explainer" in classes:
+            continue
+        fallback = single_label(labels.get(c) for c in post["categories"])
+        yield wp_row(post, "nfc", "Nepal Factcheck", "ne", fallback)
 
 
 def pib_claim(title):
@@ -180,18 +315,58 @@ def pib():
         url = urljoin(url, older["href"])
 
 
+def sources(include_original):
+    if include_original:
+        for lang in ("hi", "en"):
+            yield f"Newschecker {lang}", newschecker(lang), 160
+        for lang in ("hi", "en"):
+            yield f"BOOM {lang}", boom(lang), 24
+        yield "PIB", pib(), 50
+    for lang in NEWS_CHECKER:
+        yield f"Newschecker {lang}", newschecker(lang), 30
+    yield "BOOM bn", regional_feed("BOOM", "bn"), 5
+    for lang in EDITIONS:
+        if lang != "kn":
+            limit = 8 if lang in ("te", "or") else 3
+            yield f"Vishvas News {lang}", regional_feed("Vishvas News", lang), limit
+    for lang in CRESCENDO:
+        yield f"Fact Crescendo {lang}", crescendo(lang), 26 if lang == "or" else 4
+    yield "Factly te", factly(), 25
+    yield "Nepal Factcheck ne", nepal(), 30
+
+
+def print_counts(rows):
+    counts = Counter((r["lang"], r["source"]) for r in rows)
+    names = sorted({r["source"] for r in rows})
+    print("Language", *names, "Total", "With verdict", sep=" | ")
+    for lang in sorted({r["lang"] for r in rows}):
+        values = [counts[lang, name] for name in names]
+        filled = sum(bool(r["verdict"]) for r in rows if r["lang"] == lang)
+        print(lang, *values, sum(values), f"{filled} ({filled / sum(values):.1%})", sep=" | ")
+    print(f"Total: {len(rows)} checks")
+
+
 def main():
-    items = {}
-    for stream, limit in [(newschecker("hi"), 160), (newschecker("en"), 160),
-                          (boom("hi"), 24), (boom("en"), 24), (pib(), 50)]:
-        for item in islice(stream, limit):
-            items[item["id"]] = item
-        print(f"Collected {len(items)} checks")
+    # Keep published IDs, text and row order stable for the index and evaluation.
+    existing = OUT.read_text(encoding="utf-8").splitlines() if OUT.exists() else []
+    items = {r["id"]: r for r in map(json.loads, existing)}
+    urls = {r["url"] for r in items.values()}
+    for name, stream, limit in sources(include_original=not items):
+        try:
+            for item in islice(stream, limit):
+                if item["id"] not in items and item["url"] not in urls and item["title"]:
+                    items[item["id"]] = item
+                    urls.add(item["url"])
+        except (requests.RequestException, PermissionError, ValueError, KeyError) as exc:
+            print(f"Skipping remaining {name} articles: {exc}")
+    if not items:
+        raise RuntimeError("No fact-checks collected")
     OUT.parent.mkdir(exist_ok=True)
     with OUT.with_suffix(".tmp").open("w", encoding="utf-8") as out:
         for item in items.values():
             out.write(json.dumps(item, ensure_ascii=False) + "\n")
     OUT.with_suffix(".tmp").replace(OUT)
+    print_counts(items.values())
 
 
 if __name__ == "__main__":

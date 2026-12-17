@@ -1,5 +1,6 @@
 """Remove forwarding noise without dropping dates or amounts."""
 import re
+import string
 import unicodedata
 
 URL = re.compile(r"(?i)(?:https?://|www\.|wa\.me/|t\.me/)\S+")
@@ -14,10 +15,20 @@ PHONE = re.compile(
     r"|(?<!\d)0(?:\d{2}[ -]\d{8}|\d{3}[ -]\d{7})(?!\d)"
     r"|(?<!\d)\+\d{1,3}[- (]*\d{2,4}\)?[- ]*\d{3,4}[- ]*\d{3,4}(?!\d)"
 )
+# Python's \b can split an Indic word at a vowel sign. Use actual separators.
+SEPARATOR = r"[\s" + re.escape(string.punctuation + "।॥…–—“”‘’«»،؛؟۔") + "]"
+WORD_START = rf"(?:^|(?<={SEPARATOR}))"
+WORD_END = rf"(?=$|{SEPARATOR})"
 BOILERPLATE = re.compile(
-    r"(?i)\b(?:forwarded(?:\s+many\s+times)?|(?:please\s+)?(?:share|forward)\s+this"
-    r"(?:\s+message)?(?:\s+with\s+everyone)?|a+ge\s+bhejo|jaldi\s+share\s+karo)\b"
+    rf"{WORD_START}(?:forwarded(?:\s+many\s+times)?|(?:please\s+)?(?:share|forward)\s+this"
+    r"(?:\s+message)?(?:\s+with\s+everyone)?|a+ge\s+bhejo"
+    r"|(?:jaldi\s+)?(?:share|forward)\s+(?:karo|pannunga)"
     r"|आगे भेजें|आगे भेजो|जल्दी शेयर करो|कई बार फ़ॉरवर्ड किया गया"
+    r"|ফরওয়ার্ড(?:\s+করুন)?|শেয়ার\s+করুন|শ্বেয়াৰ\s+কৰক"
+    r"|शेअर\s+करा|शेयर\s+गर्नुहोस्|શેર\s+કરો|ਸ਼ੇਅਰ\s+ਕਰੋ"
+    r"|பகிரவும்|ஷேர்\s+செய்யுங்கள்|షేర్\s+చేయండి|ಶೇರ್\s+ಮಾಡಿ"
+    r"|ഷെയർ\s+ചെയ്യുക|ସେୟାର\s+କରନ୍ତୁ|(?:شیئر|فارورڈ)\s+کریں"
+    rf"){WORD_END}[।۔]?", re.IGNORECASE
 )
 
 

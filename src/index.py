@@ -28,7 +28,7 @@ def build():
     vectors = embed(texts).reshape(len(rows), 2, -1)
     np.savez(DATA / "index.npz", ids=[row["id"] for row in rows], vectors=vectors)
     print(f"Indexed {len(rows)} fact-checks, matrix {vectors.shape}")
-    # Warm the demo cache from the same five examples shown on the page.
+    # Warm the demo cache from the example buttons shown on the page.
     page = BeautifulSoup((ROOT / "src/static/index.html").read_text(encoding="utf-8"), "lxml")
     embed([clean(button["data-text"]) for button in page.select("button[data-text]")])
 

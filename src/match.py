@@ -1,8 +1,9 @@
 """Similarity bands describe the match. Verdicts come only from publishers."""
 import json
 import re
+import unicodedata
 
-from src.clean import clean
+from src.clean import WORD_END, WORD_START, clean
 from src.index import DATA
 
 file = DATA / "thresholds.json"
@@ -23,8 +24,12 @@ def band(top_score: float, second_score: float) -> str:
 # Rule-based mismatch cues inspired by BahuBhasha-Claim-Match:
 # https://github.com/AARAV-git/BahuBhasha-Claim-Match
 NEGATION = re.compile(
-    r"\b(?:not|no|never|fake|false|nahin?|nhi|nai|jhooth|farzi)\b|n['’]t\b"
+    rf"(?:{WORD_START}(?:not|no|never|fake|false|nahin?|nhi|nai|jhooth|farzi"
     r"|नहीं|नही|झूठ|फर्जी|फ़र्ज़ी|फेक|फ़ेक|गलत|ग़लत"
+    r"|না|নয়|মিথ্যা|নহয়|ভুৱা|नाही|खोटे|होइन|छैन"
+    r"|નથી|ખોટું|ਨਹੀਂ|ਝੂਠ|ନୁହେଁ|ମିଥ୍ୟା|نہیں|جھوٹ"
+    r"|இல்லை|பொய்|కాదు|లేదు|అబద్ధం|ಇಲ್ಲ|ಸುಳ್ಳು|അല്ല|ഇല്ല|വ്യാജ"
+    rf")|n['’]t){WORD_END}"
 )
 MONTHS = (
     "jan january जनवरी", "feb february फरवरी फ़रवरी", "mar march मार्च",
@@ -42,7 +47,7 @@ DATE = re.compile(r"(?<!\d)(\d{1,4})[-/.](\d{1,2})[-/.](\d{2,4})(?!\d)")
 
 
 def cues(text):
-    text = clean(text).casefold().translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+    text = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in clean(text).casefold())
     # Compare day-month-year dates with their ISO and cross-script equivalents.
     dates = {(int(d1 or d2), MONTH[m1 or m2], int(y or 0))
              for d1, m1, m2, d2, y in NAMED_DATE.findall(text)}

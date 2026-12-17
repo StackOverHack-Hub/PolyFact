@@ -46,10 +46,10 @@ form .row{padding:16px 20px 19px 26px}
 .examples span,.sources span{margin-right:4px}
 .examples button{background:#fff;border:1px solid var(--rule);border-radius:30px;padding:8px 15px;font-weight:550;color:#294640;line-height:1.55}
 .examples button:hover{color:var(--green);border-color:#7ba594;background:#f1fff4}
-.sources{border-top:1px solid var(--rule);margin-top:42px;padding-top:22px;gap:20px}
+.sources{border-top:1px solid var(--rule);margin-top:42px;padding-top:22px;gap:12px}
 .sources a{font-size:15px;font-weight:650;text-decoration:none;color:#435f56}
 .sources a:hover{text-decoration:underline}
-.sources a+a:before{content:"";display:inline-block;height:12px;width:1px;margin-right:20px;background:#c3cfc9}
+.sources a+a:before{content:"";display:inline-block;height:12px;width:1px;margin-right:12px;background:#c3cfc9}
 footer{margin-top:auto;color:var(--muted);font-size:13px}
 footer .inner{padding:24px 0;border-top:1px solid var(--rule)}
 footer svg{margin-right:5px}
@@ -69,6 +69,8 @@ h3 a:hover{text-decoration:underline}
 .badge{font-weight:650;background:#ebeeef;color:#485358;display:inline-block;padding:4px 12px;border-radius:8px;margin-right:10px}
 .badge.red{background:#ffe7e5;color:#a22422}
 .badge.green{background:var(--mint);color:#096139}
+article details{margin-top:12px;color:var(--muted)}
+article summary{cursor:pointer;color:var(--green);font-weight:600}
 .warning{color:#784300;font-size:14px;background:#fff5d9;padding:9px 12px;border-radius:8px}
 .links{margin-top:20px}
 .links a{font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
@@ -113,7 +115,7 @@ h3 a:hover{text-decoration:underline}
 </div></header>
 <main>
  <div class="intro">
-  <div><h1>Check a forward</h1><p>Find published fact-checks for WhatsApp messages in Hindi, English or Hinglish.</p></div>
+  <div><h1>Check a forward</h1><p>Find published fact-checks for WhatsApp messages in 22 Indian languages and English. You can also type in Roman script.</p></div>
   <svg class="art" viewBox="0 0 260 174" aria-hidden="true" fill="none" stroke="#123931" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
    <defs><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" stroke="none" fill="#166751"/></pattern></defs>
    <path fill="url(#dots)" stroke="none" d="M30 65C51 5 216-16 232 78s-80 88-138 72S8 125 30 65Z"/>
@@ -153,6 +155,9 @@ h3 a:hover{text-decoration:underline}
   <button data-text="Video of a monkey dancing at Ayodhya Ram Mandir goes viral.">Ayodhya video</button>
   <button data-text="New ₹1000 currency note issued? Kya ye viral claim false hai?">₹1000 note</button>
   <button lang="hi" data-text="हर छात्र को केंद्र सरकार की ओर से मुफ्त लैपटॉप मिलेगा।">मुफ्त लैपटॉप</button>
+  <button lang="bn" dir="auto" data-text="শেখ হাসিনাকে ফেরাতে বেনাপোল সীমান্তে ভারতীয় সেনার ৬ হেলিকপ্টার! ভাইরাল ভিডিয়ো দেখুন।">সীমান্তে হেলিকপ্টার</button>
+  <button lang="ta" dir="auto" data-text="பிரதமர் மோடி குடிமக்கள் அனைவருக்கும் 30000 ரூபாய் உதவித்தொகை அறிவித்துள்ளார். பகிரவும்">₹30,000 உதவித்தொகை</button>
+  <button lang="te" dir="auto" data-text="హైదరాబాద్‌లో కారులో ఒక్కరే ప్రయాణిస్తే జరిమానా విధించే కొత్త నిబంధనను తెలంగాణ ప్రభుత్వం అమలు చేయబోతోంది.">కారులో ఒంటరిగా ప్రయాణం</button>
  </div>
  <section id="results" aria-live="polite"></section>
  <div class="sources">
@@ -160,6 +165,10 @@ h3 a:hover{text-decoration:underline}
   <a href="https://pib.gov.in/factcheck.aspx" target="_blank" rel="noopener">PIB Fact Check</a>
   <a href="https://www.boomlive.in/fact-check" target="_blank" rel="noopener">BOOM</a>
   <a href="https://newschecker.in/" target="_blank" rel="noopener">Newschecker</a>
+  <a href="https://factcrescendo.com/" target="_blank" rel="noopener">Fact Crescendo</a>
+  <a href="https://www.vishvasnews.com/" target="_blank" rel="noopener">Vishvas News</a>
+  <a href="https://factly.in/" target="_blank" rel="noopener">Factly</a>
+  <a href="https://nepalfactcheck.org/" target="_blank" rel="noopener">Nepal Factcheck</a>
  </div>
 </main>
 <footer><div class="inner">
@@ -169,17 +178,19 @@ h3 a:hover{text-decoration:underline}
 <dialog aria-labelledby="about">
  <div class="row"><h2 id="about">How it works</h2><button id="close" aria-label="Close">×</button></div>
  <p>PolyFact compares your message with published headlines and excerpts. It removes common forwarding phrases, links, emoji and phone numbers. For a new search, it sends the cleaned text to BharatGen for embedding. Remove personal details before you search.</p>
+ <p>You may find a fact-check in another language. Coverage varies by language. PolyFact shows the publisher’s original text.</p>
  <p>The score measures how closely the texts match. A high score does not tell you whether the claim is true. Each verdict comes from the publisher and applies to the claim in the article.</p>
  <p>Check the dates, numbers and wording before you share. A missing result only means this collection has no close match.</p>
 </dialog>
 <template id="card">
  <article>
   <div class="row">
-   <div><span class="badge"></span><span class="source"></span></div>
+   <div><span class="badge" dir="auto"></span><span class="source"></span></div>
    <span class="score"></span>
   </div>
-  <h3><a target="_blank" rel="noopener"></a></h3>
-  <p class="excerpt"></p>
+  <h3 dir="auto"><a target="_blank" rel="noopener"></a></h3>
+  <p class="excerpt" dir="auto"></p>
+  <details hidden><summary>Publisher’s verdict</summary><p dir="auto"></p></details>
   <p class="warning" hidden></p>
   <div class="links">
    <a target="_blank" rel="noopener">Read fact-check <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
@@ -190,6 +201,12 @@ h3 a:hover{text-decoration:underline}
 <script>
 const $ = selector => document.querySelector(selector)
 const input = $('#query'), form = $('form'), results = $('#results'), feedback = $('#feedback')
+const languageNames = {
+  as:'Assamese', bn:'Bengali', brx:'Bodo', doi:'Dogri', en:'English', gu:'Gujarati',
+  hi:'Hindi', kn:'Kannada', kok:'Konkani', ks:'Kashmiri', mai:'Maithili', ml:'Malayalam',
+  mni:'Manipuri', mr:'Marathi', ne:'Nepali', or:'Odia', pa:'Punjabi', sa:'Sanskrit',
+  sat:'Santali', sd:'Sindhi', ta:'Tamil', te:'Telugu', ur:'Urdu'
+}
 let pending
 function busy(value) {
   $('#submit').disabled = value
@@ -236,11 +253,18 @@ function card(row) {
   const article = $('#card').content.firstElementChild.cloneNode(true)
   const find = selector => article.querySelector(selector)
   const badge = find('.badge')
-  badge.textContent = row.verdict || 'See article'
-  if (/false|misleading|fake|फर्जी|फ़र्ज़ी|भ्रामक|गलत|झूठ/i.test(row.verdict)) badge.classList.add('red')
-  else if (/^(true|सच|सही)$/i.test(row.verdict)) badge.classList.add('green')
+  // Some publishers include a full explanation in their ClaimReview rating.
+  if (row.verdict.length > 60) {
+    badge.hidden = true
+    find('details').hidden = false
+    find('details p').textContent = row.verdict
+  } else {
+    badge.textContent = row.verdict || 'See article'
+    if (/false|misleading|fake|फर्जी|फ़र्ज़ी|भ्रामक|गलत|झूठ/i.test(row.verdict)) badge.classList.add('red')
+    else if (/^(true|सच|सही)$/i.test(row.verdict)) badge.classList.add('green')
+  }
   const date = new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})
-  find('.source').textContent = row.source + ' · ' + date
+  find('.source').textContent = [row.source, languageNames[row.lang] || row.lang, date].join(' · ')
   find('.score').textContent = row.band + ' · Score ' + row.score.toFixed(3)
   find('h3 a').textContent = row.title
   find('h3').lang = find('.excerpt').lang = row.lang

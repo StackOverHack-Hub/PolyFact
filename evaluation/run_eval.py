@@ -1,6 +1,7 @@
 """Run with python -m evaluation.run_eval from the project root."""
 
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -13,7 +14,8 @@ from src.clean import clean
 from src.index import Index
 from src.match import band
 
-LANGUAGES = ("hi", "en", "hinglish")
+# Accept ISO codes and query labels such as hinglish, tanglish and romanized-ta.
+LANGUAGES = re.compile(r"[a-z]{2,}(?:-[a-z0-9]+)*")
 FOUND = "Fact-check found"
 
 
@@ -22,7 +24,9 @@ def read_queries(ids):
         queries = []
         for line, row in enumerate(csv.DictReader(f), 2):
             query, lang, expected = (row[k].strip() for k in ("query", "lang", "expected_id"))
-            if not clean(query) or lang not in LANGUAGES or any(e not in ids for e in expected.split(";") if e):
+            lang = lang.lower()
+            if (not clean(query) or not LANGUAGES.fullmatch(lang)
+                    or any(e not in ids for e in expected.split(";") if e)):
                 raise ValueError(f"Check query, language and expected_id in queries.csv row {line}")
             queries.append(dict(query=query, lang=lang, expected_id=expected))
     if not queries:
@@ -76,12 +80,17 @@ def report(results):
         "| Language | Method | Total | Answerable | Recall@1 | Recall@5 | MRR | Found precision | Found coverage | False matches | Any false hit |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for lang in ("all", *LANGUAGES):
+    first = ("hi", "en", "hinglish")
+    additional = sorted({r["lang"] for r in results}.difference(first))
+    for lang in (None, *first, *additional):
         for method in ("Param 2", "BM25"):
-            group = [r for r in results if r["method"] == method and lang in ("all", r["lang"])]
+            group = [r for r in results if r["method"] == method and (lang is None or lang == r["lang"])]
             if group:
-                lines.append("| " + " | ".join([lang, method, *metrics(group)]) + " |")
+                lines.append("| " + " | ".join([lang or "all", method, *metrics(group)]) + " |")
     lines += [
+        "",
+        "Each language row uses the query tag in `queries.csv`. Both methods search all article languages. "
+        "A match counts as correct only if its ID is listed in `expected_id`.",
         "",
         "Recall and mean reciprocal rank (MRR) use answerable queries before band filtering. "
         "MRR uses the full ranking. BM25 omits zero and negative scores. A missing ID contributes zero.",
@@ -103,7 +112,7 @@ def main():
     fields = ["query", "lang", "expected_id", "method", "band", "rank"]
     fields += [f"{key}_{i}" for i in range(1, 6) for key in ("id", "score")]
     with (HERE / "outputs.csv").open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fields)
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(results)
     summary = report(results)

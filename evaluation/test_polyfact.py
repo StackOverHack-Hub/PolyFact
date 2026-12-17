@@ -23,6 +23,34 @@ class PolyFactTests(unittest.TestCase):
         self.assertEqual(warnings("2% charge", "5% charge nahi"), ["Numbers differ", "Negation differs"])
         self.assertEqual(warnings("never", "नहीं"), [])
 
+    def test_regional_forward_phrases(self):
+        for phrase in ("ফরওয়ার্ড", "শেয়ার করুন", "பகிரவும்", "షేర్ చేయండి", "शेअर करा",
+                       "શેર કરો", "ਸ਼ੇਅਰ ਕਰੋ", "ಶೇರ್ ಮಾಡಿ", "ഷെയർ ചെയ്യുക", "ସେୟାର କରନ୍ତୁ",
+                       "শ্বেয়াৰ কৰক", "شیئر کریں", "forward karo", "Share pannunga"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(clean(f"{phrase}: ₹২৫০ 2026"), "₹২৫০ 2026")
+        self.assertEqual(clean("ফরওয়ার্ডিং ২০%"), "ফরওয়ার্ডিং ২০%")
+        self.assertEqual(clean("forward karoge"), "forward karoge")
+
+    def test_digits_across_scripts(self):
+        for digits in ("१२३४५६७८९०", "১২৩৪৫৬৭৮৯০", "੧੨੩੪੫੬੭੮੯੦", "૧૨૩૪૫૬૭૮૯૦",
+                       "୧୨୩୪୫୬୭୮୯୦", "௧௨௩௪௫௬௭௮௯௦", "౧౨౩౪౫౬౭౮౯౦", "೧೨೩೪೫೬೭೮೯೦",
+                       "൧൨൩൪൫൬൭൮൯൦", "۱۲۳۴۵۶۷۸۹۰", "᱑᱒᱓᱔᱕᱖᱗᱘᱙᱐", "꯱꯲꯳꯴꯵꯶꯷꯸꯹꯰"):
+            with self.subTest(digits=digits):
+                claim = "₹12,345.67 on 08-09-2026"
+                self.assertEqual(warnings(claim, claim.translate(str.maketrans("1234567890", digits))), [])
+        self.assertEqual(warnings("₹১૨௩", "₹124"), ["Numbers differ"])
+
+    def test_negation_boundaries(self):
+        for word in ("না", "নয়", "মিথ্যা", "இல்லை", "பொய்", "కాదు", "లేదు", "అబద్ధం",
+                     "नाही", "खोटे", "નથી", "ખોટું", "ਨਹੀਂ", "ਝੂਠ", "ಇಲ್ಲ", "ಸುಳ್ಳು",
+                     "അല്ല", "ഇല്ല", "വ്യാജ", "ନୁହେଁ", "ମିଥ୍ୟା", "নহয়", "ভুৱা",
+                     "نہیں", "جھوٹ", "don't", "isn’t"):
+            with self.subTest(word=word):
+                self.assertEqual(warnings(f"({word})।", "yes"), ["Negation differs"])
+        self.assertEqual(warnings("করোনা নাম انہیں notebook", "yes"), [])
+        self.assertEqual(warnings("نہیں۔", "no"), [])
+
     def test_bands(self):
         self.assertEqual(band(HIGH, HIGH - 0.03), "Fact-check found")
         self.assertEqual(band(HIGH, HIGH - 0.001), "Fact-check found")  # no margin rule: hi/en copies tie
