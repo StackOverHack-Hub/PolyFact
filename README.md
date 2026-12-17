@@ -14,6 +14,19 @@ PolyFact does not decide what is true. Every verdict on screen comes from a fact
 
 Most misinformation in India travels as WhatsApp forwards. These forwards are noisy: emojis, "Forwarded many times", Hinglish, and wrong numbers. Fact-checkers often have already debunked the claim, but in another language or with other words. Keyword search fails here. A Hinglish forward and a Hindi article share almost no words. Param 2 Embedding puts both in the same vector space, so the match works across scripts and languages.
 
+## Who it's for
+
+- **People who receive forwards** in family and community WhatsApp groups and want to check one before sharing it, in their own language.
+- **Fact-checkers and tipline volunteers**, who can see at once whether a claim was already checked, in any Indian language, and reply with the published link.
+- **Teachers, journalists and community moderators** who handle many forwards a day.
+
+## Future plans
+
+- A WhatsApp tipline bot: forward a message to a number, get the matching fact-check link back (same matcher, no text generation).
+- A daily refresh of the fact-check index from all publishers, and more publishers per language (especially Manipuri, which is the weakest language on the IN22 benchmark).
+- Clustering incoming forwards with Param 2 to show fact-checkers which unchecked claims are spreading fastest.
+- Image forwards through OCR, if a rules-compliant non-AI OCR option is available.
+
 ## How it works
 
 1. **Clean the forward (rules only).** `src/clean.py` applies Unicode NFC, then removes URLs, emojis, phone numbers and boilerplate such as "Forwarded many times", "aage bhejo" and "jaldi share karo". It keeps numbers and dates.
@@ -33,10 +46,10 @@ There are exactly two kinds of model calls. Both go to **Param 2 Embedding** (`P
 | # | When | What is embedded | Code |
 |---|---|---|---|
 | 1 | Offline, when the index is built | Each fact-check headline, and headline + first paragraph. Also all eight example forwards on the page, to warm the cache. | `src/index.py` `build()` |
-| 1b | Offline, during evaluation only | Both sides of the Kazemi et al. claim pairs, and the test forwards | `evaluation/kazemi.py`, `evaluation/run_eval.py` |
+| 1b | Offline, during evaluation only (not part of the product) | Both sides of the Kazemi et al. claim pairs, the test forwards, the IN22-Gen and IN22-Hinglish benchmark sentences, and the 26 language-probe sentences | `evaluation/kazemi.py`, `evaluation/run_eval.py`, `evaluation/benchmarks/*.py`, `evaluation/language_probe.py` |
 | 2 | At query time | The cleaned forward | `src/match.py` → `Index.search()` |
 
-Nothing else in the product calls a model. Every embedding is cached on disk by SHA-256 of model + text (`.cache/`), so the same text never goes to the API twice.
+Nothing else in the product calls a model. BM25 (used only as the evaluation baseline), the forward cleaner and the warnings are plain code, not models. No translation or transliteration model is used. Every embedding is cached on disk by SHA-256 of model + text (`.cache/`), so the same text never goes to the API twice.
 
 The coding assistants used to write this repository (Claude and OpenAI Codex) are build tools only. They are not part of the product, and the product never calls them.
 
@@ -183,8 +196,11 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 src/            clean.py, embed.py (only model client), index.py, match.py, scrape.py, app.py, static/index.html
 data/           factchecks.jsonl, index.npz, thresholds.json
 evaluation/     queries.csv, outputs.csv, results.md, run_eval.py, bm25.py,
-                kazemi.py, kazemi_results.md, calibrate_forwards.py, forward_calibration.md, test_polyfact.py
-extra/          screenshot
+                kazemi.py, kazemi_results.md, calibrate_forwards.py, forward_calibration.md,
+                language_probe.py, language_coverage.md, test_*.py
+evaluation/benchmarks/  kazemi_claim_matching.py, in22_crosslingual.py, hinglish_roman.py,
+                RESULTS.md, per-item CSVs (IDs and scores only, no dataset text)
+extra/          screenshots
 ```
 
 ## Credits
@@ -193,7 +209,8 @@ extra/          screenshot
 - **Fact-checks:** [PIB Fact Check](https://pib.gov.in/factcheck.aspx), [BOOM](https://www.boomlive.in/fact-check), [Newschecker](https://newschecker.in/), [Fact Crescendo](https://factcrescendo.com/), [Vishvas News](https://www.vishvasnews.com/), [Factly](https://factly.in/) and [Nepal Factcheck](https://nepalfactcheck.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). All verdicts and articles belong to their publishers.
 - **Calibration data:** Ashkan Kazemi, Kiran Garimella, Devin Gaffney and Scott A. Hale, *Claim Detection and Matching for Indian Languages*, ACL Findings 2021, [Zenodo](https://zenodo.org/records/4890950), CC BY 4.0.
 - **Mismatch warnings idea:** [BahuBhasha-Claim-Match](https://github.com/AARAV-git/BahuBhasha-Claim-Match).
-- **Libraries:** FastAPI, Uvicorn, NumPy, Requests, python-dotenv, rank_bm25, Beautiful Soup, lxml.
+- **Benchmarks:** [AI4Bharat IN22-Gen](https://huggingface.co/datasets/mteb/IN22-Gen) (CC BY 4.0, via MTEB), [IN22-Hinglish](https://huggingface.co/datasets/tinycompany/IN22-Hinglish) (community dataset). Not copied into this repository.
+- **Libraries:** FastAPI, Uvicorn, NumPy, PyArrow, Requests, python-dotenv, rank_bm25, Beautiful Soup, lxml.
 - **Build tools (not part of the product):** Claude and OpenAI Codex helped write the code.
 
 ## License
