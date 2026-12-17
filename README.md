@@ -130,6 +130,27 @@ Embeddings win where keywords cannot help: forwards in another script or languag
 
 Param 2 coverage per language is also checked directly in [`evaluation/language_coverage.md`](evaluation/language_coverage.md): one claim written in all 22 scheduled languages scores 0.82 to 0.99 against its English version and about 0.44 against an unrelated claim. Rule-based Roman-to-native transliteration made Roman-script matching worse in most cases, so PolyFact does not use it.
 
+### Public benchmarks
+
+To check the results beyond our own test forwards, we ran Param 2 (exactly as PolyFact calls it) on published datasets, with BM25 keyword search as the baseline. There was no tuning on test data, every sample uses seed 2026, and brackets are 95% confidence intervals. Full tables, per-language results and raw per-item CSVs are in [`evaluation/benchmarks/RESULTS.md`](evaluation/benchmarks/RESULTS.md).
+
+| Benchmark | What it tests | Param 2 | BM25 |
+|---|---|---:|---:|
+| [Kazemi et al. 2021](https://zenodo.org/records/4890950) tipline claim pairs, 1,889 pairs, 5 languages | Is pair "Very Similar"? ROC-AUC | **0.987** [0.983, 0.991] | 0.950 [0.940, 0.958] |
+| same | Average precision | **0.932** [0.909, 0.952] | 0.649 [0.590, 0.715] |
+| same, 689 pairs never used for calibration | F1 at the cutoff fixed beforehand (0.907) | **0.817** [0.745, 0.871] | 0.637 [0.566, 0.703] |
+| same, retrieval over all 1,889 claim texts | Recall@1 | 0.754 [0.704, 0.800] | 0.760 [0.710, 0.806] |
+| [AI4Bharat IN22-Gen](https://huggingface.co/datasets/mteb/IN22-Gen) (MTEB task), all 22 languages, 200 sentences each | Find the English translation among 1,024 English sentences, accuracy@1 | **98.5%** | 10.5% |
+| same | Find the Hindi translation among 1,024 Hindi sentences, accuracy@1 | **98.2%** | 26.8% |
+| [IN22-Hinglish](https://huggingface.co/datasets/tinycompany/IN22-Hinglish) (unofficial community set), 200 Roman-script Hindi sentences | Find the Devanagari Hindi sentence, accuracy@1 | **100%** | 24.0% |
+
+What this shows:
+
+- **Telling matches from non-matches:** Param 2 separates matching from non-matching tipline claims much better than keywords. On unseen pairs it made 9 false matches against 80 for BM25.
+- **Same-language near-duplicates:** when the tipline claims are near-copies in the same language, keyword search finds them just as well (Recall@1 is equal within the interval). Embeddings help when the words differ.
+- **All 22 languages:** Param 2 finds the right English or Hindi sentence 98% of the time, including Bodo, Dogri, Konkani, Sanskrit and Santali (98.5 to 100%) and Kashmiri (95.5%). The weak spot is **Manipuri in Meitei script (75%)**. BM25 is close to useless across scripts.
+- **Limits:** IN22 sentences are clean translations, not forwards, and the pool is 1,024 sentences. Kazemi pairs compare tipline messages with each other; only one positive pair links a message to a fact-check article. So these benchmarks test the model behind PolyFact, not the whole service. MultiClaim (access on request) and CheckThat! 2A (English only, ~14k claims) were not run.
+
 ### Choosing the "No fact-check found" cutoff
 
 We first calibrated on real WhatsApp tipline data from the human-labelled claim pairs of [Kazemi et al. (2021)](https://zenodo.org/records/4890950) (CC BY 4.0, not copied into this repository). On 1,200 sampled pairs in Bengali, English, Hindi, Malayalam and Tamil, a cutoff of 0.907 separates "Very Similar" pairs with 89.3% precision and 95.4% accuracy on held-out pairs ([`evaluation/kazemi_results.md`](evaluation/kazemi_results.md)). On these small per-language samples (26 to 72 held-out pairs each), the scores behaved consistently across languages.
@@ -153,7 +174,7 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 ## Languages tested
 
 - **Fact-checks in the corpus (14):** Hindi, English, Assamese, Bengali, Gujarati, Kannada, Malayalam, Marathi, Nepali, Odia, Punjabi, Tamil, Telugu, Urdu.
-- **Forwards accepted (22 scheduled languages + English):** the 9 languages without a fact-checker (Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Sanskrit, Santali, Sindhi) match fact-checks in other languages. Kashmiri and Santali worked worst in our tests.
+- **Forwards accepted (22 scheduled languages + English):** the 9 languages without a fact-checker (Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Sanskrit, Santali, Sindhi) match fact-checks in other languages. Kashmiri and Santali failed on our own hand-written forwards, but on the published IN22 benchmark they reach 95.5% and 98.5%, so our test sentences were likely the problem. Manipuri in Meitei script is the real weak spot (75% on IN22).
 - **Roman script:** Hinglish is strong; Bengali, Tamil and Telugu in Roman script score lower and more often fall into "Possibly related" or below.
 
 ## Repository layout
