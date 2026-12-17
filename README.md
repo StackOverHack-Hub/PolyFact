@@ -6,9 +6,11 @@ PolyFact is a BharatGen Embeddathon 2026 entry (Problem Statement 1, own problem
 
 PolyFact does not decide what is true. Every verdict on screen comes from a fact-checker. **Param 2 Embedding** is the only model PolyFact uses.
 
-![PolyFact matching a Hinglish forward to an English Newschecker article](extra/demo-hinglish.jpg)
+![A Hinglish forward in Roman script matched to a Hindi PIB fact-check](extra/demo-hinglish.jpg)
 
-![A Bengali forward about Burj Khalifa matched to an English fact-check](extra/demo-bengali-to-english.jpg)
+![A Bengali forward matched to a Bengali Newschecker fact-check, in dark mode](extra/demo-bengali-dark.jpg)
+
+![The best match first, then other related fact-checks with a partial-match bar and a warning](extra/demo-related-matches.jpg)
 
 ## Why this is useful for India
 
@@ -35,7 +37,19 @@ Most misinformation in India travels as WhatsApp forwards. These forwards are no
    - **Possibly related**: top score ≥ LOW (0.765)
    - **No fact-check found**: below LOW
 5. **Show rule-based warnings** when numbers, dates or negation words differ between the forward and the matched claim. The idea comes from [BahuBhasha-Claim-Match](https://github.com/AARAV-git/BahuBhasha-Claim-Match).
-6. **Share back.** Each card has a "Share to WhatsApp" link with the fact-check URL.
+6. **Share back.** "Share to WhatsApp" and "Copy reply" give a ready reply with the publisher, the verdict, the headline and the link.
+
+## The page
+
+- **Result banner.** A coloured banner gives the outcome at a glance: green for "Fact-check found", amber for "Possibly related" and grey for "No fact-check found". One sentence under it says what the result means. A missing result does not mean that the message is true.
+- **Verdict badge.** The publisher's verdict shows in red with ✕ (false, fake, misleading), green with ✓ (true) or amber with ! (partly true, missing context). The colour rules recognize verdict words in English, Hindi and the other regional scripts. Other verdicts show in grey.
+- **Match bar.** Each card shows "Strong match" or "Partial match" with a bar and the similarity score. The score measures how close the wording is, not whether the claim is true.
+- **Best match first.** The top result has a highlighted border. Other results follow under "Other related fact-checks".
+- **Warnings.** An amber note shows when numbers, dates or negation differ between the forward and the headline.
+- **Feedback.** "Is this the right fact-check? Yes / No" saves a label. The message text is saved only if the person ticks "Share my message to improve PolyFact".
+- **Examples and input.** Eight example forwards carry language tags (HI, HINGLISH, EN, BN, TA, TE). The message box has Paste, Clear and a 4,000-character counter. Ctrl+Enter or Cmd+Enter runs the search.
+- **Dark mode and mobile.** The page follows the device's light or dark setting and works on narrow phone screens. Loading cards show while a search runs.
+- **No outside code.** The page is one HTML file with no external scripts, fonts or trackers.
 
 ## Every model call
 
