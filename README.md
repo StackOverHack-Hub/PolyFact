@@ -8,6 +8,8 @@ PolyFact does not decide what is true. Every verdict on screen comes from a fact
 
 ![PolyFact matching a Hinglish forward to an English Newschecker article](extra/demo-hinglish.jpg)
 
+![A Bengali forward about Burj Khalifa matched to an English fact-check](extra/demo-bengali-to-english.jpg)
+
 ## Why this is useful for India
 
 Most misinformation in India travels as WhatsApp forwards. These forwards are noisy: emojis, "Forwarded many times", Hinglish, and wrong numbers. Fact-checkers often have already debunked the claim, but in another language or with other words. Keyword search fails here. A Hinglish forward and a Hindi article share almost no words. Param 2 Embedding puts both in the same vector space, so the match works across scripts and languages.
