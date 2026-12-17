@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f8f5">
+<title>PolyFact — Search published fact-checks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23006752' d='M2 5Q2 1 7 1H25Q30 1 30 6V21Q30 26 25 26H12L3 32Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M8 13L14 18 24 8'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#122e2b;--green:#006753;--muted:#526863;--rule:#d6dfda;--mint:#d9f5dd}
+*{box-sizing:border-box}
+body{background:#f7f9f6;color:var(--ink);margin:0;min-height:100svh;display:flex;flex-direction:column;font:16px/1.5 "Avenir Next","Segoe UI",Arial,sans-serif}
+button,textarea{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{cursor:pointer;padding:0;border:0;background:none}
+button:disabled{opacity:.62;cursor:wait}
+a{color:var(--green);text-underline-offset:3px}
+button:focus-visible,a:focus-visible{outline:3px solid #2089c2;outline-offset:4px}
+svg{vertical-align:middle;flex:none}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
+.inner,main{width:min(100% - 72px,1080px);margin:auto}
+.inner,.row,.brand,.action,.examples,.sources,.links{display:flex;align-items:center}
+.inner,.row{justify-content:space-between;gap:16px}
+header{border-bottom:1px solid var(--rule)}
+header .inner{height:86px}
+.brand{font-size:28px;font-weight:800;letter-spacing:-1.35px;gap:10px}
+.action{gap:8px;font-weight:600;font-size:15px}
+.action:hover,.links a:hover{text-decoration:underline}
+main{width:min(100% - 72px,870px);margin:clamp(40px,7vh,86px) auto 64px}
+.intro{display:flex;align-items:center;justify-content:space-between;margin-bottom:29px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(40px,5.3vw,62px);letter-spacing:-.055em;line-height:1.1;font-weight:750}
+.intro p{font-size:19px;line-height:1.55;color:var(--muted);max-width:535px;margin-top:14px}
+.art{width:29%;margin:-10px 5px -3px 22px}
+form{border:1.5px solid #afc2b8;border-radius:22px;background:white;box-shadow:0 4px 0 #e9eee8,0 12px 30px #294a3910;overflow:hidden}
+form:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #00675316}
+textarea{resize:vertical;display:block;width:100%;background:transparent;min-height:150px;border:none;outline:none;padding:25px 28px 0;font-size:19px;line-height:1.6}
+textarea::placeholder{color:#778681;opacity:1}
+form .row{padding:16px 20px 19px 26px}
+#paste,#clear{color:var(--green);padding:10px 0}
+#submit{color:white;font-size:16px;border-radius:13px;padding:15px 24px;background:var(--green);gap:10px}
+#submit:hover{background:#004f40;text-decoration:none}
+#submit .icon{width:21px;height:21px}
+.examples,.sources{gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.examples{margin:25px 0 0}
+.examples span,.sources span{margin-right:4px}
+.examples button{background:#fff;border:1px solid var(--rule);border-radius:30px;padding:8px 15px;font-weight:550;color:#294640;line-height:1.55}
+.examples button:hover{color:var(--green);border-color:#7ba594;background:#f1fff4}
+.sources{border-top:1px solid var(--rule);margin-top:42px;padding-top:22px;gap:20px}
+.sources a{font-size:15px;font-weight:650;text-decoration:none;color:#435f56}
+.sources a:hover{text-decoration:underline}
+.sources a+a:before{content:"";display:inline-block;height:12px;width:1px;margin-right:20px;background:#c3cfc9}
+footer{margin-top:auto;color:var(--muted);font-size:13px}
+footer .inner{padding:24px 0;border-top:1px solid var(--rule)}
+footer svg{margin-right:5px}
+dialog{border:1px solid var(--rule);border-radius:20px;max-width:min(490px,90%);padding:28px;color:var(--ink)}
+dialog::backdrop{background:#08291f59}
+dialog p,article p,.note{color:var(--muted);margin-top:12px;line-height:1.58}
+dialog button{font-size:28px;line-height:1;width:32px}
+h2{font-size:26px;letter-spacing:-.8px;line-height:1.3}
+#feedback{font-size:15px;color:#914410;margin-top:12px}
+#feedback:empty,#results:empty,[hidden]{display:none!important}
+#results{margin-top:38px;scroll-margin:24px}
+article{background:white;padding:25px 28px;border:1px solid var(--rule);border-radius:18px;margin-top:16px;overflow-wrap:anywhere}
+article .row,.links{flex-wrap:wrap;gap:10px 20px;color:var(--muted);font-size:14px}
+h3{font-weight:650;line-height:1.35;font-size:22px;margin-top:14px;letter-spacing:-.3px}
+h3 a{color:var(--ink);text-decoration:none}
+h3 a:hover{text-decoration:underline}
+.badge{font-weight:650;background:#ebeeef;color:#485358;display:inline-block;padding:4px 12px;border-radius:8px;margin-right:10px}
+.badge.red{background:#ffe7e5;color:#a22422}
+.badge.green{background:var(--mint);color:#096139}
+.warning{color:#784300;font-size:14px;background:#fff5d9;padding:9px 12px;border-radius:8px}
+.links{margin-top:20px}
+.links a{font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.links .icon{width:17px;height:17px}
+@media(max-width:760px){
+ .inner,main{width:calc(100% - 36px)}
+ header .inner{height:68px}.brand{font-size:24px;gap:6px}.brand svg{width:34px}
+ main{margin:32px auto 45px}
+ .intro{display:grid;grid-template-columns:1fr 28%;gap:12px 6px;margin-bottom:22px}
+ .intro>div{display:contents}
+ h1{font-size:clamp(36px,7.2vw,46px);line-height:1.08}
+ .intro p{font-size:16px;margin:0;max-width:none;grid-column:1/-1}
+ .art{grid-column:2;grid-row:1;justify-self:end;width:100%;max-width:113px;margin:0}
+ textarea{padding:19px 18px 0;font-size:17px;min-height:142px}
+ form{border-radius:17px}form .row{padding:12px 12px 12px 18px;gap:8px}
+ #submit{font-size:15px;padding:13px 16px}.action{font-size:14px}
+ .examples{gap:8px;margin-top:21px}.examples span{width:100%;margin-bottom:2px}
+ .examples button{padding:7px 12px;font-size:13px}
+ .sources{gap:12px;margin-top:30px;padding-top:18px}.sources span{width:100%}
+ .sources a{font-size:14px}.sources a+a:before{margin-right:12px}
+ footer .inner{flex-wrap:wrap;gap:6px;padding:19px 0}
+ article{padding:18px}h3{font-size:19px}.links{gap:15px}
+}
+@media(max-width:380px){h1{font-size:32px}.sources a+a:before{display:none}#submit{padding:12px}.action{font-size:13px}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="external" viewBox="0 0 24 24"><path d="M13 4h7v7m-1-6L9 15m0-10H4v15h15v-5"/></symbol>
+ <symbol id="whatsapp" viewBox="0 0 24 24"><path d="M4 17a9.5 9.5 0 1 1 3.5 3L2 22z"/><path fill="currentColor" stroke="none" d="M7 7q1-1 2-.6l1.2 2.8q.2.6-.9 1.5 1 2.4 3.9 3.5l1.1-1.4 3.1 1.4q.5 2.4-2.4 3c-3.2.2-10-5.6-8-10.2Z"/></symbol>
+</svg>
+<header><div class="inner">
+ <div class="brand">
+  <svg width="40" height="40" aria-hidden="true" viewBox="0 0 44 44">
+   <path fill="#83d99e" d="M13 14h25q5 0 5 6v22l-9-6H18q-5 0-5-5Z"/>
+   <path fill="#006753" d="M1 10q0-7 7-7h19q7 0 7 7v14q0 7-7 7H12L1 39Z"/>
+   <path fill="none" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" d="m9 17 5.5 5.5L25 12"/>
+  </svg>PolyFact
+ </div>
+ <button class="action" id="help"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3"/><path d="M9.3 9a2.8 2.8 0 1 1 4.1 2.5Q12 12.4 12 14m0 3h.01"/></svg>How it works</button>
+</div></header>
+<main>
+ <div class="intro">
+  <div><h1>Check a forward</h1><p>Find published fact-checks for WhatsApp messages in Hindi, English or Hinglish.</p></div>
+  <svg class="art" viewBox="0 0 260 174" aria-hidden="true" fill="none" stroke="#123931" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+   <defs><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" stroke="none" fill="#166751"/></pattern></defs>
+   <path fill="url(#dots)" stroke="none" d="M30 65C51 5 216-16 232 78s-80 88-138 72S8 125 30 65Z"/>
+   <g transform="rotate(8 166 77)">
+    <path fill="#006753" d="M91 31q0-13 14-13h106q14 0 14 14v61q0 14-14 14h-10l4 23-32-23h-68q-14 0-14-14Z"/>
+    <path stroke="#e1f9da" d="M124 41h77m-64 14h49m0 26 7 7 13-15"/>
+   </g>
+   <g transform="rotate(-8 100 95)">
+    <path fill="#133931" d="M34 66q0-14 14-14h98q14 0 14 14v56q0 14-14 14H73l-36 22 5-23q-8-2-8-13Z"/>
+    <path fill="#bcf2c4" d="M29 61q0-14 14-14h98q14 0 14 14v56q0 14-14 14H68l-36 22 5-23q-8-2-8-13Z"/>
+    <path d="M48 72h83M48 86h45m-45 14h57" stroke-width="4"/>
+    <path d="m45 61 2-2" stroke="#fff" stroke-width="5"/>
+   </g>
+   <path d="m165 117 49 37" stroke-width="17"/><path d="m165 117 48 36" stroke="#ffcb59" stroke-width="11"/>
+   <path d="m172 131 9-12m-5 15 9-12"/>
+   <circle cx="140" cy="96" r="42" fill="#fffef6" stroke-width="4"/>
+   <circle cx="140" cy="96" r="34" fill="#e4f9e3" stroke-width="2.5"/>
+   <path d="M113 95q2-15 16-22" stroke="white" stroke-width="5"/>
+   <path d="m123 96 12 12 22-25" stroke="#006753" stroke-width="8"/>
+   <path d="M30 42 19 34m29-3-3-14m22 7 4-13m164 103 11 4m-21 8 7 9"/>
+   <path fill="#ffcf63" stroke-width="2.3" d="M19 95q-1 12-12 13 11 1 12 13 1-12 12-13-11-1-12-13Zm207-87q-1 11-11 12 10 1 11 12 1-11 11-12-10-1-11-12Z"/>
+  </svg>
+ </div>
+ <form>
+  <textarea id="query" required maxlength="4000" rows="4" dir="auto" aria-label="WhatsApp forward" placeholder="Paste or type a message here…"></textarea>
+  <div class="row">
+   <button type="button" id="paste" class="action"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3"/><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M9 12h6m-6 4h4"/></svg>Paste</button>
+   <button type="button" id="clear" class="action" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>Clear</button>
+   <button id="submit" class="action"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><span>Find fact-checks</span></button>
+  </div>
+ </form>
+ <p id="feedback" role="alert"></p>
+ <div class="examples">
+  <span>Try an example</span>
+  <button lang="hi" data-text="ट्रेन की छत पर सफर कर रहे यात्रियों का यह वीडियो भारत का है।">ट्रेन का वीडियो</button>
+  <button data-text="1 Dec 2026 se sabhi online transactions pe 2% charge lagega">2% charge lagega</button>
+  <button data-text="Video of a monkey dancing at Ayodhya Ram Mandir goes viral.">Ayodhya video</button>
+  <button data-text="New ₹1000 currency note issued? Kya ye viral claim false hai?">₹1000 note</button>
+  <button lang="hi" data-text="हर छात्र को केंद्र सरकार की ओर से मुफ्त लैपटॉप मिलेगा।">मुफ्त लैपटॉप</button>
+ </div>
+ <section id="results" aria-live="polite"></section>
+ <div class="sources">
+  <span>Sources</span>
+  <a href="https://pib.gov.in/factcheck.aspx" target="_blank" rel="noopener">PIB Fact Check</a>
+  <a href="https://www.boomlive.in/fact-check" target="_blank" rel="noopener">BOOM</a>
+  <a href="https://newschecker.in/" target="_blank" rel="noopener">Newschecker</a>
+ </div>
+</main>
+<footer><div class="inner">
+ <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>Powered by Param 2 Embedding</span>
+ <span>BharatGen Embeddathon 2026</span>
+</div></footer>
+<dialog aria-labelledby="about">
+ <div class="row"><h2 id="about">How it works</h2><button id="close" aria-label="Close">×</button></div>
+ <p>PolyFact compares your message with published headlines and excerpts. It removes common forwarding phrases, links, emoji and phone numbers. For a new search, it sends the cleaned text to BharatGen for embedding. Remove personal details before you search.</p>
+ <p>The score measures how closely the texts match. A high score does not tell you whether the claim is true. Each verdict comes from the publisher and applies to the claim in the article.</p>
+ <p>Check the dates, numbers and wording before you share. A missing result only means this collection has no close match.</p>
+</dialog>
+<template id="card">
+ <article>
+  <div class="row">
+   <div><span class="badge"></span><span class="source"></span></div>
+   <span class="score"></span>
+  </div>
+  <h3><a target="_blank" rel="noopener"></a></h3>
+  <p class="excerpt"></p>
+  <p class="warning" hidden></p>
+  <div class="links">
+   <a target="_blank" rel="noopener">Read fact-check <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+   <a target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#whatsapp"/></svg>Share to WhatsApp</a>
+  </div>
+ </article>
+</template>
+<script>
+const $ = selector => document.querySelector(selector)
+const input = $('#query'), form = $('form'), results = $('#results'), feedback = $('#feedback')
+let pending
+function busy(value) {
+  $('#submit').disabled = value
+  $('#submit span').textContent = value ? 'Searching…' : 'Find fact-checks'
+  results.setAttribute('aria-busy', String(value))
+}
+function reset() {
+  pending?.abort()
+  busy(false)
+  $('#paste').hidden = !!input.value
+  $('#clear').hidden = !input.value
+  feedback.textContent = ''
+  results.replaceChildren()
+}
+input.oninput = reset
+input.onkeydown = event => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) form.requestSubmit()
+}
+$('#clear').onclick = () => { input.value = ''; reset(); input.focus() }
+$('#paste').onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText()
+    if (text.length > input.maxLength) {
+      feedback.textContent = 'Paste a shorter excerpt of up to 4,000 characters.'
+      return
+    }
+    input.value = text
+    reset()
+  } catch {
+    feedback.textContent = 'Use your device’s Paste command in the message box.'
+  }
+  input.focus()
+}
+$('#help').onclick = () => $('dialog').showModal()
+$('#close').onclick = () => $('dialog').close()
+for (const button of document.querySelectorAll('[data-text]')) {
+  button.onclick = () => {
+    input.value = button.dataset.text
+    reset()
+    form.requestSubmit()
+  }
+}
+function card(row) {
+  const article = $('#card').content.firstElementChild.cloneNode(true)
+  const find = selector => article.querySelector(selector)
+  const badge = find('.badge')
+  badge.textContent = row.verdict || 'See article'
+  if (/false|misleading|fake|फर्जी|फ़र्ज़ी|भ्रामक|गलत|झूठ/i.test(row.verdict)) badge.classList.add('red')
+  else if (/^(true|सच|सही)$/i.test(row.verdict)) badge.classList.add('green')
+  const date = new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})
+  find('.source').textContent = row.source + ' · ' + date
+  find('.score').textContent = row.band + ' · Score ' + row.score.toFixed(3)
+  find('h3 a').textContent = row.title
+  find('h3').lang = find('.excerpt').lang = row.lang
+  find('.excerpt').textContent = row.excerpt
+  if (row.warnings.length) {
+    find('.warning').hidden = false
+    find('.warning').textContent = row.warnings.join('. ') + '. Compare your message with the headline.'
+  }
+  find('h3 a').href = find('.links a').href = row.url
+  find('.links a:last-child').href = 'https://wa.me/?text=' + encodeURIComponent(row.url)
+  return article
+}
+form.onsubmit = async event => {
+  event.preventDefault()
+  reset()
+  if (!input.value.trim()) { input.focus(); return }
+  pending = new AbortController()
+  const {signal} = pending
+  busy(true)
+  try {
+    const response = await fetch('/api/match', {
+      method: 'POST', signal, headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({query:input.value})
+    })
+    const data = await response.json()
+    if (signal.aborted) return
+    if (!response.ok) {
+      feedback.textContent = typeof data.detail === 'string' ? data.detail : 'Enter a claim of up to 4,000 characters.'
+      return
+    }
+    const heading = document.createElement('h2')
+    heading.textContent = data.band
+    const note = document.createElement('p')
+    note.className = 'note'
+    note.textContent = data.results.length
+      ? 'Verdicts apply to the published claims. Check the wording before you share.'
+      : 'No close match in this collection. Try the main claim with names, dates or amounts.'
+    results.append(heading, note, ...data.results.map(card))
+    if (results.getBoundingClientRect().top > innerHeight * .55) results.scrollIntoView({block:'start'})
+  } catch {
+    if (!signal.aborted) feedback.textContent = 'Could not connect to PolyFact. Check your connection and try again.'
+  } finally {
+    if (!signal.aborted) busy(false)
+  }
+}
+reset()
+</script>
+</body>
+</html>
