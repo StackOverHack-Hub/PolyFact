@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from requests import RequestException
 
-from src import feedback, media, whatsapp
+from src import feedback, whatsapp
 from src.clean import clean
 from src.embed import ROOT, BudgetExceeded
 from src.index import Index
@@ -46,7 +46,6 @@ logger.setLevel(logging.INFO)
 logger.propagate = False
 
 app = FastAPI(title="PolyFact")
-app.include_router(media.router)
 app.include_router(whatsapp.router)
 try:
     engine = Index()

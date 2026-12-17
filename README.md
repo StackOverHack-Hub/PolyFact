@@ -4,7 +4,7 @@
 
 PolyFact is a BharatGen Embeddathon 2026 entry (Problem Statement 1, own problem). You can paste a forward in any of India’s 22 scheduled languages or English, including text in Roman script. PolyFact searches **published** fact-checks from seven publishers. The closest match can be in another language. It shows the publisher's own verdict, the date and a link. When nothing is close enough, it says **"No fact-check found"**.
 
-PolyFact does not decide what is true. Every verdict on screen comes from a fact-checker. **Param 2 Embedding** is the only model in the hackathon entry and in the default configuration. The [production branch](#production-branch) also has an optional media mode.
+PolyFact does not decide what is true. Every verdict on screen comes from a fact-checker. **Param 2 Embedding** is the only model PolyFact uses.
 
 ![PolyFact matching a Hinglish forward to an English Newschecker article](extra/demo-hinglish.jpg)
 
@@ -39,7 +39,7 @@ Most misinformation in India travels as WhatsApp forwards. These forwards are no
 
 ## Every model call
 
-All embedding calls use **Param 2 Embedding** (`POST https://api-3cf4b59f.bharatgen.com/v1/embeddings`, model `param2-embedding`) through `src/embed.py`. The two optional media models run locally.
+All embedding calls use **Param 2 Embedding** (`POST https://api-3cf4b59f.bharatgen.com/v1/embeddings`, model `param2-embedding`) through `src/embed.py`.
 
 | # | When | Model input | Code |
 |---|---|---|---|
@@ -47,8 +47,6 @@ All embedding calls use **Param 2 Embedding** (`POST https://api-3cf4b59f.bharat
 | 1b | Offline, during evaluation only (not part of the product) | Both sides of the Kazemi et al. claim pairs, the test forwards, the IN22-Gen and IN22-Hinglish benchmark sentences, and the 26 language-probe sentences | `evaluation/kazemi.py`, `evaluation/run_eval.py`, `evaluation/benchmarks/*.py`, `evaluation/language_probe.py` |
 | 1c | Production refresh | Param 2 embeds the headline and the headline plus excerpt for each new or retitled check | `src/refresh.py` |
 | 2 | At query time, including WhatsApp | Param 2 embeds the cleaned forward | `src/match.py` → `Index.search()` |
-| 3 | Production only, `ENABLE_MEDIA=1` | Tesseract OCR reads text from an image | `src/media.py` → `ocr()` |
-| 4 | Production only, `ENABLE_MEDIA=1` | Whisper transcribes audio from a recording or video | `src/media.py` → `transcribe()` |
 
 BM25, the forward cleaner and the warnings use plain code. PolyFact uses no translation or transliteration model. The disk cache (`.cache/`) stores embeddings by SHA-256 of model + text. Concurrent requests for the same uncached text can each call the API.
 
@@ -127,18 +125,6 @@ Run `python -m evaluation.recalibrate` in a checkout with at least 30 labels tha
 
 If a required variable is empty, both webhook routes return 404. The app checks the signature on the raw request before it queues the job. It ignores repeated message IDs for 24 hours and limits requests by a hash of the sender ID. Use Redis to share these checks across workers.
 
-### Images, voice and video
-
-**Media is off by default and is available only on the production branch.** `ENABLE_MEDIA=1` adds Tesseract OCR and Whisper speech models. This is outside the hackathon one-model rule.
-
-```bash
-docker build --target media -t polyfact-media .
-docker run --rm --env-file .env -e ENABLE_MEDIA=1 -p 8000:8000 polyfact-media
-```
-
-For a local installation, install ffmpeg, Tesseract and its language packs. Run `python -m pip install -r requirements-media.txt`. Set `ENABLE_MEDIA=1` and restart the app. `OCR_LANGS` defaults to `hin+eng+ben+tam+tel+mar+guj+kan+mal+pan+ori+urd`. Faster-whisper uses CPU int8 and defaults to `WHISPER_MODEL=small`. The first transcription can download the model.
-
-When `GET /api/config` reports that media is enabled, choose an image, audio file or video. `POST /api/extract` accepts a multipart field named `file`. Check the returned text, edit it and select **Find fact-checks**. WhatsApp sends extracted text straight to the matcher. The limit is 20 MB per file and two minutes of audio, including video soundtracks. Temporary files are removed after processing.
 
 ## Data
 
@@ -263,7 +249,7 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 
 ```
 src/            clean.py, embed.py, index.py, vectorstore.py, match.py, scrape.py, refresh.py,
-                app.py, ops.py, feedback.py, whatsapp.py, media.py, static/index.html
+                app.py, ops.py, feedback.py, whatsapp.py, static/index.html
 data/           factchecks.jsonl, index.npz, thresholds.json
 evaluation/     queries.csv, outputs.csv, results.md, run_eval.py, bm25.py,
                 kazemi.py, kazemi_results.md, calibrate_forwards.py, forward_calibration.md,

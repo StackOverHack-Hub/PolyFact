@@ -20,7 +20,7 @@ class WhatsAppTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, WHATSAPP_APP_SECRET="secret", WHATSAPP_TOKEN="bearer",
                                      WHATSAPP_PHONE_NUMBER_ID="123", WHATSAPP_VERIFY_TOKEN="verify",
-                                     WHATSAPP_GRAPH_VERSION="", ENABLE_MEDIA="", REDIS_URL="",
+                                     WHATSAPP_GRAPH_VERSION="", REDIS_URL="",
                                      RATE_PER_MINUTE="", RATE_PER_DAY="", POLYFACT_FAKE_EMBED="1"))
         self.enterContext(patch.dict(ops._counters, clear=True))
         self.get = self.enterContext(patch("src.whatsapp.requests.get"))
@@ -91,34 +91,9 @@ class WhatsAppTests(unittest.TestCase):
         self.assertNotIn(SENDER, str(logs.output))
         self.assertNotIn(QUERY, str(logs.output))
 
-    def test_media_off(self):
+    def test_non_text_asks_for_text(self):
         self.send(dict(TEXT, type="audio", audio={"id": "123"}))
         self.get.assert_not_called()
-        self.engine.search.assert_not_called()
-        self.assertEqual(self.post.call_args.kwargs["json"]["text"]["body"], whatsapp.PASTE_TEXT)
-
-    @patch.dict(os.environ, ENABLE_MEDIA="1")
-    @patch("src.whatsapp.media.extract", return_value=QUERY)
-    def test_media_download(self, extract):
-        url = "https://lookaside.fbsbx.com/attachment"
-        self.get.return_value.json.return_value = {"url": url, "mime_type": "audio/ogg"}
-        self.get.return_value.__enter__.return_value.iter_content.return_value = [b"o", b"gg"]
-        self.send(dict(TEXT, type="audio", audio={"id": "321"}))
-        self.assertEqual([call.args[0] for call in self.get.call_args_list],
-                         ["https://graph.facebook.com/v21.0/321", url])
-        extract.assert_called_once_with(b"ogg", "audio/ogg")
-        self.engine.search.assert_called_once_with([QUERY])
-        self.post.assert_called_once()
-
-    @patch.dict(os.environ, ENABLE_MEDIA="1")
-    @patch("src.whatsapp.media.MAX_BYTES", 2)
-    @patch("src.whatsapp.media.extract")
-    def test_download_limit(self, extract):
-        self.get.return_value.json.return_value = {"url": "https://lookaside.fbsbx.com/a",
-                                                   "mime_type": "image/jpeg"}
-        self.get.return_value.__enter__.return_value.iter_content.return_value = [b"a", b"bc"]
-        self.send(dict(TEXT, type="image", image={"id": "123"}))
-        extract.assert_not_called()
         self.engine.search.assert_not_called()
         self.assertEqual(self.post.call_args.kwargs["json"]["text"]["body"], whatsapp.PASTE_TEXT)
 

@@ -3,13 +3,12 @@ import hmac
 import json
 import logging
 import os
-from urllib.parse import urlsplit
 
 import requests
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 
-from src import media, ops
+from src import ops
 from src.clean import clean
 from src.match import match
 
@@ -64,36 +63,10 @@ def headers():
     return {"Authorization": "Bearer " + os.environ["WHATSAPP_TOKEN"]}
 
 
-def download(media_id):
-    response = requests.get(graph(media_id), headers=headers(), timeout=10, allow_redirects=False)
-    response.raise_for_status()
-    info = response.json()
-    url = urlsplit(info["url"])
-    # Never forward the bearer token to another host or follow a redirect.
-    if (url.scheme != "https"
-            or not (url.hostname or "").endswith((".fbsbx.com", ".facebook.com", ".fbcdn.net"))
-            or int(info.get("file_size", 0)) > media.MAX_BYTES):
-        return ""
-    with requests.get(info["url"], headers=headers(), timeout=10, stream=True,
-                      allow_redirects=False) as stream:
-        stream.raise_for_status()
-        data = bytearray()
-        for chunk in stream.iter_content(64 * 1024):
-            if len(data) + len(chunk) > media.MAX_BYTES:
-                return ""
-            data.extend(chunk)
-    return media.extract(bytes(data), info["mime_type"])
-
-
 def reply(engine, message):
     kind = message["type"]
     if kind == "text":
         query = message["text"]["body"]
-    elif kind in ("image", "audio", "video") and media.enabled():
-        try:
-            query = download(message[kind]["id"])
-        except (HTTPException, requests.RequestException, KeyError, ValueError):
-            return PASTE_TEXT
     else:
         return PASTE_TEXT
     if len(query) > 4000 or not any(c.isalnum() for c in clean(query)):
