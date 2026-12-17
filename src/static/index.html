@@ -3,141 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f8f5">
+<meta name="theme-color" content="#f3efe6">
 <title>PolyFact — Search published fact-checks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23006752' d='M2 5Q2 1 7 1H25Q30 1 30 6V21Q30 26 25 26H12L3 32Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M8 13L14 18 24 8'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#122e2b;--green:#006753;--muted:#526863;--rule:#d6dfda;--mint:#d9f5dd;--bg:#f7f9f6;--card:#fff;
- --ok:#0b6b3a;--ok-bg:#e3f7e6;--warn:#8a5300;--warn-bg:#fff4d6;--bad:#a42620;--bad-bg:#ffe8e5;--none:#4b5a57;--none-bg:#eef1ef;color-scheme:light}
+:root{--paper:#f3efe6;--sheet:#fffdf8;--ink:#1c1b17;--muted:#5d584d;--rule:#d8d0bf;--accent:#1c1b17;
+ --ok:#1d6440;--warn:#8f5b00;--bad:#b0271d;--none:#5d584d;color-scheme:light;
+ --serif:"Iowan Old Style","Charter","Source Serif 4","Georgia",serif;
+ --sans:-apple-system,"Segoe UI","Noto Sans","Noto Sans Devanagari","Noto Sans Bengali",system-ui,sans-serif;
+ --mono:ui-monospace,"SF Mono","Menlo",monospace}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);margin:0;min-height:100svh;display:flex;flex-direction:column;font:16px/1.5 "Avenir Next","Segoe UI",Arial,sans-serif}
+body{background:var(--paper);color:var(--ink);margin:0;min-height:100svh;display:flex;flex-direction:column;font:16px/1.55 var(--sans)}
 button,textarea{font:inherit;color:inherit}
 button,a{touch-action:manipulation}
 button{cursor:pointer;padding:0;border:0;background:none}
-button:disabled{opacity:.62;cursor:wait}
-a{color:var(--green);text-underline-offset:3px}
-button:focus-visible,a:focus-visible{outline:3px solid #2089c2;outline-offset:4px}
+button:disabled{opacity:.55;cursor:wait}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 svg{vertical-align:middle;flex:none}
-.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
-.inner,main{width:min(100% - 72px,1080px);margin:auto}
-.inner,.row,.brand,.action,.examples,.sources,.links{display:flex;align-items:center}
+.icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.inner,main{width:min(100% - 48px,760px);margin:auto}
+.inner,.row,.brand,.action,.sources,.links{display:flex;align-items:center}
 .inner,.row{justify-content:space-between;gap:16px}
-header{border-bottom:1px solid var(--rule)}
-header .inner{height:86px}
-.brand{font-size:28px;font-weight:800;letter-spacing:-1.35px;gap:10px}
-.action{gap:8px;font-weight:600;font-size:15px}
+header{border-bottom:3px double var(--ink)}
+header .inner{height:64px}
+.brand{font:700 26px/1 var(--serif);letter-spacing:-.5px;gap:10px}
+.brand small{font:500 12px/1.2 var(--mono);color:var(--muted);letter-spacing:.02em;border-left:1px solid var(--rule);padding-left:10px}
+.action{gap:7px;font-weight:600;font-size:14px}
 .action:hover,.links a:hover{text-decoration:underline}
-main{width:min(100% - 72px,870px);margin:clamp(40px,7vh,86px) auto 64px}
-.intro{display:flex;align-items:center;justify-content:space-between;margin-bottom:29px}
+main{margin:48px auto 64px}
 h1,h2,h3,p{margin:0}
-h1{font-size:clamp(40px,5.3vw,62px);letter-spacing:-.055em;line-height:1.1;font-weight:750}
-.intro p{font-size:19px;line-height:1.55;color:var(--muted);max-width:535px;margin-top:14px}
-.art{width:29%;margin:-10px 5px -3px 22px}
-form{border:1.5px solid #afc2b8;border-radius:22px;background:var(--card);box-shadow:0 4px 0 #e9eee8,0 12px 30px #294a3910;overflow:hidden}
-form:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #00675316}
-textarea{resize:vertical;display:block;width:100%;background:transparent;min-height:150px;border:none;outline:none;padding:25px 28px 0;font-size:19px;line-height:1.6}
-textarea::placeholder{color:#778681;opacity:1}
-form .row{padding:16px 20px 19px 26px}
-#paste,#clear{color:var(--green);padding:10px 0}
+h1{font:600 clamp(34px,5vw,50px)/1.08 var(--serif);letter-spacing:-.02em;max-width:15ch}
+.intro p{font-size:17px;color:var(--muted);max-width:56ch;margin:14px 0 28px}
+form{border:1.5px solid var(--ink);border-radius:3px;background:var(--sheet)}
+textarea{resize:vertical;display:block;width:100%;background:transparent;min-height:140px;border:none;outline:none;padding:20px 22px 0;font-size:18px;line-height:1.6}
+textarea::placeholder{color:#8a8476;opacity:1}
+form .row{padding:12px 12px 12px 22px;border-top:1px dashed var(--rule);margin-top:10px}
+#paste,#clear{padding:8px 0}
 .tools{display:flex;align-items:center;gap:18px}
-#count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-#count.over{color:var(--bad);font-weight:650}
-#submit{color:white;font-size:16px;border-radius:13px;padding:15px 24px;background:var(--green);gap:10px}
-#submit:hover{background:#004f40;text-decoration:none}
-#submit .icon{width:21px;height:21px}
-.rating{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:14px;border-top:1px solid var(--rule)}
-.rating{margin-top:18px;padding-top:16px}
-.rating button{font:inherit;font-weight:600;color:var(--green);border:1px solid #afc2b8;border-radius:10px;background:var(--card);padding:5px 14px;cursor:pointer}
-.rating button:hover{background:#f1fff4;border-color:var(--green)}
-.rating label{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer}
-.rating input{accent-color:var(--green);width:17px;height:17px;flex:none}
-.rating-status:empty{display:none}
-.examples,.sources{gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px}
-.examples{margin:25px 0 0}
-.examples span,.sources span{margin-right:4px}
-.examples button{background:var(--card);border:1px solid var(--rule);border-radius:30px;padding:7px 14px 7px 8px;font-weight:550;color:var(--ink);line-height:1.55;display:inline-flex;align-items:center;gap:8px}
-.examples button small{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--green);background:var(--mint);border-radius:20px;padding:1px 7px}
-.examples button:hover{color:var(--green);border-color:#7ba594;background:#f1fff4}
-.sources{border-top:1px solid var(--rule);margin-top:42px;padding-top:22px;gap:12px}
-.sources a{font-size:15px;font-weight:650;text-decoration:none;color:#435f56}
+#count{font:12px var(--mono);color:var(--muted)}
+#count.over{color:var(--bad);font-weight:700}
+#submit{color:var(--sheet);background:var(--ink);font-size:15px;border-radius:2px;padding:12px 20px;gap:9px}
+#submit:hover{background:#000;text-decoration:none}
+.examples{margin:22px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 24px;font-size:15px}
+.examples>span{grid-column:1/-1;font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.examples button{text-align:left;padding:9px 0;border-bottom:1px solid var(--rule);display:flex;align-items:baseline;gap:10px}
+.examples button:hover{text-decoration:underline}
+.examples button small{font:600 11px var(--mono);color:var(--muted);min-width:58px;letter-spacing:.04em}
+.sources{border-top:1px solid var(--rule);margin-top:48px;padding-top:18px;gap:6px 16px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.sources span{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-right:4px}
+.sources a{text-decoration:none;font-weight:600;color:var(--ink)}
 .sources a:hover{text-decoration:underline}
-.sources a+a:before{content:"";display:inline-block;height:12px;width:1px;margin-right:12px;background:#c3cfc9}
-footer{margin-top:auto;color:var(--muted);font-size:13px}
-footer .inner{padding:24px 0;border-top:1px solid var(--rule)}
+footer{margin-top:auto;color:var(--muted);font:12px var(--mono)}
+footer .inner{padding:20px 0;border-top:1px solid var(--rule)}
 footer svg{margin-right:5px}
-dialog{background:var(--card);border:1px solid var(--rule);border-radius:20px;max-width:min(490px,90%);padding:28px;color:var(--ink)}
-dialog::backdrop{background:#08291f59}
-dialog p,article p,.note{color:var(--muted);margin-top:12px;line-height:1.58}
-dialog button{font-size:28px;line-height:1;width:32px}
-h2{font-size:26px;letter-spacing:-.8px;line-height:1.3}
-#feedback{font-size:15px;color:#914410;margin-top:12px}
+dialog{background:var(--sheet);border:1.5px solid var(--ink);border-radius:3px;max-width:min(520px,92%);padding:26px;color:var(--ink)}
+dialog::backdrop{background:#1c1b1766}
+dialog p,.note{color:var(--muted);margin-top:12px}
+dialog button{font-size:26px;line-height:1;width:32px}
+h2{font:600 24px/1.25 var(--serif)}
+#feedback{font-size:15px;color:var(--bad);margin-top:12px}
 #feedback:empty,#results:empty,[hidden]{display:none!important}
-#results{margin-top:38px;scroll-margin:24px}
-.summary{display:flex;gap:16px;align-items:flex-start;border-radius:18px;padding:20px 22px;background:var(--none-bg);color:var(--none)}
-.summary .icon{width:30px;height:30px;stroke-width:2.2;margin-top:2px}
-.summary h2{color:inherit}
-.summary p{color:var(--ink);opacity:.82;margin-top:4px}
-.summary.found{background:var(--ok-bg);color:var(--ok)}
-.summary.related{background:var(--warn-bg);color:var(--warn)}
-article .row>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-article .badge{margin-right:0}
-.group{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:30px 0 -4px}
-article.top{border:1.5px solid var(--green);box-shadow:0 10px 30px #294a3914}
-.meter{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.meter i{display:block;width:64px;height:6px;border-radius:6px;background:var(--rule);overflow:hidden}
-.meter i b{display:block;height:100%;background:var(--green);border-radius:6px}
-.meter.related i b{background:#c98a12}
-.skeleton{height:150px;border-radius:18px;margin-top:16px;background:linear-gradient(90deg,var(--card) 25%,var(--none-bg) 50%,var(--card) 75%) 0 0/200% 100%;border:1px solid var(--rule);animation:shine 1.2s linear infinite}
-@keyframes shine{to{background-position:-200% 0}}
-@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
-article{background:var(--card);padding:25px 28px;border:1px solid var(--rule);border-radius:18px;margin-top:16px;overflow-wrap:anywhere}
-article .row,.links{flex-wrap:wrap;gap:10px 20px;color:var(--muted);font-size:14px}
-h3{font-weight:650;line-height:1.35;font-size:22px;margin-top:14px;letter-spacing:-.3px}
+#results{margin-top:40px;scroll-margin:24px}
+.summary{display:flex;gap:14px;align-items:flex-start;padding:4px 0 18px 16px;border-left:4px solid var(--none);color:var(--none)}
+.summary .icon{display:none}
+.summary h2{color:var(--ink)}
+.summary p{color:var(--muted);margin-top:4px;max-width:60ch}
+.summary.found{border-color:var(--ok)}.summary.found h2{color:var(--ok)}
+.summary.related{border-color:var(--warn)}.summary.related h2{color:var(--warn)}
+.group{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:34px 0 0}
+article{background:var(--sheet);padding:22px 24px;border:1px solid var(--rule);border-radius:3px;margin-top:14px;overflow-wrap:anywhere}
+article.top{border:1.5px solid var(--ink)}
+article .row,.links{flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:13px}
+article .row>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+h3{font:600 21px/1.3 var(--serif);margin-top:14px}
 h3 a{color:var(--ink);text-decoration:none}
 h3 a:hover{text-decoration:underline}
-.badge{font-weight:700;background:var(--none-bg);color:var(--none);display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;margin-right:10px;text-transform:capitalize}
-.badge .icon{width:16px;height:16px;stroke-width:2.6}
-.badge.red{background:var(--bad-bg);color:var(--bad)}
-.badge.green{background:var(--ok-bg);color:var(--ok)}
-.badge.amber{background:var(--warn-bg);color:var(--warn)}
+.excerpt{margin-top:8px;color:var(--muted)}
+.badge{font:700 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1.5px solid currentColor;border-radius:2px;color:var(--none);transform:rotate(-2deg)}
+.badge .icon{width:13px;height:13px;stroke-width:3}
+.badge.red{color:var(--bad)}.badge.green{color:var(--ok)}.badge.amber{color:var(--warn)}
+.meter{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-family:var(--mono);font-size:12px}
+.meter i{display:block;width:56px;height:3px;background:var(--rule)}
+.meter i b{display:block;height:100%;background:var(--ok)}
+.meter.related i b{background:var(--warn)}
 article details{margin-top:12px;color:var(--muted)}
-article summary{cursor:pointer;color:var(--green);font-weight:600}
-.warning{color:var(--warn);font-size:14px;background:var(--warn-bg);margin-top:14px;padding:9px 12px;border-radius:8px}
-.links{margin-top:20px}
-.links a{font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.links .icon{width:17px;height:17px}
-.copied{color:var(--green);font-weight:650}
+article summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.warning{color:var(--warn);font-size:14px;margin-top:12px;padding-left:10px;border-left:2px solid var(--warn)}
+.links{margin-top:16px;font-size:14px}
+.links a,.links button{font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.copied{color:var(--ok)!important}
+.rating{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;color:var(--muted);font-size:13px;border-top:1px dashed var(--rule);margin-top:16px;padding-top:12px}
+.rating button{font-weight:600;border:1px solid var(--ink);border-radius:2px;padding:3px 12px;color:var(--ink)}
+.rating button:hover{background:var(--ink);color:var(--sheet)}
+.rating label{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer}
+.rating input{accent-color:var(--ink);width:15px;height:15px}
+.rating-status{font-size:13px;color:var(--muted);margin-top:10px}
+.rating-status:empty{display:none}
+.skeleton{height:130px;margin-top:14px;border:1px dashed var(--rule);border-radius:3px;background:repeating-linear-gradient(135deg,transparent 0 10px,#0000000a 10px 11px)}
+.demo{font-size:14px;border:1px dashed var(--ink);padding:10px 14px;margin-bottom:22px;background:var(--sheet)}
 @media(prefers-color-scheme:dark){
- :root{--ink:#e6efeb;--green:#5fd39a;--muted:#a3b5ae;--rule:#2c3d38;--mint:#163a2b;--bg:#0f1a17;--card:#152420;
-  --ok:#7fe0a8;--ok-bg:#163a2b;--warn:#f2c46b;--warn-bg:#3a2e14;--bad:#ff9a8f;--bad-bg:#3d1a17;--none:#b8c7c1;--none-bg:#1d2c28;color-scheme:dark}
- #submit{background:#1f8a63;color:#fff}#submit:hover{background:#18704f}
- form{border-color:#35514a;box-shadow:none}.examples button small{color:var(--green)}
- .sources a{color:var(--muted)}.art{filter:brightness(.92)}
- textarea::placeholder{color:#7f948d}
+ :root{--paper:#16150f;--sheet:#1f1d16;--ink:#ece6d6;--muted:#a69f8e;--rule:#3a372d;--ok:#79c99a;--warn:#e0ad55;--bad:#ff8a7a;--none:#a69f8e;color-scheme:dark}
+ #submit:hover{background:#fff}
 }
-@media(max-width:760px){
- .inner,main{width:calc(100% - 36px)}
- header .inner{height:68px}.brand{font-size:24px;gap:6px}.brand svg{width:34px}
- main{margin:32px auto 45px}
- .intro{display:grid;grid-template-columns:1fr 28%;gap:12px 6px;margin-bottom:22px}
- .intro>div{display:contents}
- h1{font-size:clamp(36px,7.2vw,46px);line-height:1.08}
- .intro p{font-size:16px;margin:0;max-width:none;grid-column:1/-1}
- .art{grid-column:2;grid-row:1;justify-self:end;width:100%;max-width:113px;margin:0}
- textarea{padding:19px 18px 0;font-size:17px;min-height:142px}
- form{border-radius:17px}form .row{padding:12px 12px 12px 18px;gap:8px}
- #submit{font-size:15px;padding:13px 16px}.action{font-size:14px}
- .examples{gap:8px;margin-top:21px}.examples span{width:100%;margin-bottom:2px}
- .examples button{padding:7px 12px;font-size:13px}
- .sources{gap:12px;margin-top:30px;padding-top:18px}.sources span{width:100%}
- .sources a{font-size:14px}.sources a+a:before{margin-right:12px}
- footer .inner{flex-wrap:wrap;gap:6px;padding:19px 0}
- article{padding:18px}h3{font-size:19px}.links{gap:15px}
- .summary{padding:16px;gap:12px}.summary .icon{width:24px;height:24px}
+@media(max-width:640px){
+ .inner,main{width:calc(100% - 32px)}
+ main{margin:28px auto 44px}
+ .brand small{display:none}
+ textarea{padding:16px 16px 0;font-size:17px}
+ form .row{padding:10px 10px 10px 16px}
  #count{display:none}
+ article{padding:18px 16px}
  .rating label{margin-left:0}
 }
-@media(max-width:380px){h1{font-size:32px}.sources a+a:before{display:none}#submit{padding:12px}.action{font-size:13px}}
 </style>
 </head>
 <body>
@@ -153,40 +131,13 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  <symbol id="whatsapp" viewBox="0 0 24 24"><path d="M4 17a9.5 9.5 0 1 1 3.5 3L2 22z"/><path fill="currentColor" stroke="none" d="M7 7q1-1 2-.6l1.2 2.8q.2.6-.9 1.5 1 2.4 3.9 3.5l1.1-1.4 3.1 1.4q.5 2.4-2.4 3c-3.2.2-10-5.6-8-10.2Z"/></symbol>
 </svg>
 <header><div class="inner">
- <div class="brand">
-  <svg width="40" height="40" aria-hidden="true" viewBox="0 0 44 44">
-   <path fill="#83d99e" d="M13 14h25q5 0 5 6v22l-9-6H18q-5 0-5-5Z"/>
-   <path fill="#006753" d="M1 10q0-7 7-7h19q7 0 7 7v14q0 7-7 7H12L1 39Z"/>
-   <path fill="none" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" d="m9 17 5.5 5.5L25 12"/>
-  </svg>PolyFact
- </div>
+ <div class="brand">PolyFact<small>published fact-checks, any Indian language</small></div>
  <button class="action" id="help"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3"/><path d="M9.3 9a2.8 2.8 0 1 1 4.1 2.5Q12 12.4 12 14m0 3h.01"/></svg>How it works</button>
 </div></header>
 <main>
  <div class="intro">
-  <div><h1>Check a forward</h1><p>Find published fact-checks for WhatsApp messages in 22 Indian languages and English. You can also type in Roman script.</p></div>
-  <svg class="art" viewBox="0 0 260 174" aria-hidden="true" fill="none" stroke="#123931" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-   <defs><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" stroke="none" fill="#166751"/></pattern></defs>
-   <path fill="url(#dots)" stroke="none" d="M30 65C51 5 216-16 232 78s-80 88-138 72S8 125 30 65Z"/>
-   <g transform="rotate(8 166 77)">
-    <path fill="#006753" d="M91 31q0-13 14-13h106q14 0 14 14v61q0 14-14 14h-10l4 23-32-23h-68q-14 0-14-14Z"/>
-    <path stroke="#e1f9da" d="M124 41h77m-64 14h49m0 26 7 7 13-15"/>
-   </g>
-   <g transform="rotate(-8 100 95)">
-    <path fill="#133931" d="M34 66q0-14 14-14h98q14 0 14 14v56q0 14-14 14H73l-36 22 5-23q-8-2-8-13Z"/>
-    <path fill="#bcf2c4" d="M29 61q0-14 14-14h98q14 0 14 14v56q0 14-14 14H68l-36 22 5-23q-8-2-8-13Z"/>
-    <path d="M48 72h83M48 86h45m-45 14h57" stroke-width="4"/>
-    <path d="m45 61 2-2" stroke="#fff" stroke-width="5"/>
-   </g>
-   <path d="m165 117 49 37" stroke-width="17"/><path d="m165 117 48 36" stroke="#ffcb59" stroke-width="11"/>
-   <path d="m172 131 9-12m-5 15 9-12"/>
-   <circle cx="140" cy="96" r="42" fill="#fffef6" stroke-width="4"/>
-   <circle cx="140" cy="96" r="34" fill="#e4f9e3" stroke-width="2.5"/>
-   <path d="M113 95q2-15 16-22" stroke="white" stroke-width="5"/>
-   <path d="m123 96 12 12 22-25" stroke="#006753" stroke-width="8"/>
-   <path d="M30 42 19 34m29-3-3-14m22 7 4-13m164 103 11 4m-21 8 7 9"/>
-   <path fill="#ffcf63" stroke-width="2.3" d="M19 95q-1 12-12 13 11 1 12 13 1-12 12-13-11-1-12-13Zm207-87q-1 11-11 12 10 1 11 12 1-11 11-12-10-1-11-12Z"/>
-  </svg>
+  <h1>Got a forward? See if someone already checked it.</h1>
+  <p>Paste the message in any of the 22 scheduled languages or English, in its own script or typed in Roman letters. PolyFact looks for fact-checks that seven Indian publishers have already put out, in any language, and shows you their verdict.</p>
  </div>
  <form>
   <textarea id="query" required maxlength="4000" rows="4" dir="auto" aria-label="WhatsApp forward" placeholder="Paste or type a message here…"></textarea>
@@ -201,7 +152,7 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  </form>
  <p id="feedback" role="alert"></p>
  <div class="examples">
-  <span>Try an example</span>
+  <span>Or try one of these forwards</span>
   <button lang="hi" data-text="ट्रेन की छत पर सफर कर रहे यात्रियों का यह वीडियो भारत का है।"><small>HI</small>ट्रेन का वीडियो</button>
   <button data-text="1 Dec 2026 se sabhi online transactions pe 2% charge lagega"><small>HINGLISH</small>2% charge lagega</button>
   <button data-text="Video of a monkey dancing at Ayodhya Ram Mandir goes viral."><small>EN</small>Ayodhya video</button>
@@ -213,7 +164,7 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  </div>
  <section id="results" aria-live="polite"></section>
  <div class="sources">
-  <span>Sources</span>
+  <span>Publishers</span>
   <a href="https://pib.gov.in/factcheck.aspx" target="_blank" rel="noopener">PIB Fact Check</a>
   <a href="https://www.boomlive.in/fact-check" target="_blank" rel="noopener">BOOM</a>
   <a href="https://newschecker.in/" target="_blank" rel="noopener">Newschecker</a>
@@ -418,9 +369,9 @@ form.onsubmit = async event => {
     summary.innerHTML = icon('i-' + kind) + '<div><h2></h2><p></p></div>'
     summary.querySelector('h2').textContent = data.band
     summary.querySelector('p').textContent = {
-      found: 'A fact-checker has published on this claim. The verdict is theirs. Check that the details match your message.',
-      related: 'These fact-checks cover a similar claim. Compare names, numbers and dates before you rely on them.',
-      none: 'No close match in this collection. That does not mean the message is true. Try the main claim with names, dates or amounts.'
+      found: 'A publisher has checked this claim. The verdict below is theirs, not ours. Make sure the names and numbers match your message.',
+      related: 'Something close has been checked, but maybe not this exact claim. Compare names, numbers and dates first.',
+      none: 'Nothing close in our collection. That is not the same as true. Try pasting just the main claim, with names, dates or amounts.'
     }[kind]
     const cards = data.results.map((row, i) => card(row, query, i === 0))
     if (cards.length > 1) {
