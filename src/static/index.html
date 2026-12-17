@@ -7,9 +7,10 @@
 <title>PolyFact — Search published fact-checks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23006752' d='M2 5Q2 1 7 1H25Q30 1 30 6V21Q30 26 25 26H12L3 32Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M8 13L14 18 24 8'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#122e2b;--green:#006753;--muted:#526863;--rule:#d6dfda;--mint:#d9f5dd}
+:root{--ink:#122e2b;--green:#006753;--muted:#526863;--rule:#d6dfda;--mint:#d9f5dd;--bg:#f7f9f6;--card:#fff;
+ --ok:#0b6b3a;--ok-bg:#e3f7e6;--warn:#8a5300;--warn-bg:#fff4d6;--bad:#a42620;--bad-bg:#ffe8e5;--none:#4b5a57;--none-bg:#eef1ef;color-scheme:light}
 *{box-sizing:border-box}
-body{background:#f7f9f6;color:var(--ink);margin:0;min-height:100svh;display:flex;flex-direction:column;font:16px/1.5 "Avenir Next","Segoe UI",Arial,sans-serif}
+body{background:var(--bg);color:var(--ink);margin:0;min-height:100svh;display:flex;flex-direction:column;font:16px/1.5 "Avenir Next","Segoe UI",Arial,sans-serif}
 button,textarea{font:inherit;color:inherit}
 button,a{touch-action:manipulation}
 button{cursor:pointer;padding:0;border:0;background:none}
@@ -32,26 +33,30 @@ h1,h2,h3,p{margin:0}
 h1{font-size:clamp(40px,5.3vw,62px);letter-spacing:-.055em;line-height:1.1;font-weight:750}
 .intro p{font-size:19px;line-height:1.55;color:var(--muted);max-width:535px;margin-top:14px}
 .art{width:29%;margin:-10px 5px -3px 22px}
-form{border:1.5px solid #afc2b8;border-radius:22px;background:white;box-shadow:0 4px 0 #e9eee8,0 12px 30px #294a3910;overflow:hidden}
+form{border:1.5px solid #afc2b8;border-radius:22px;background:var(--card);box-shadow:0 4px 0 #e9eee8,0 12px 30px #294a3910;overflow:hidden}
 form:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #00675316}
 textarea{resize:vertical;display:block;width:100%;background:transparent;min-height:150px;border:none;outline:none;padding:25px 28px 0;font-size:19px;line-height:1.6}
 textarea::placeholder{color:#778681;opacity:1}
 form .row{padding:16px 20px 19px 26px}
 #paste,#clear{color:var(--green);padding:10px 0}
+.tools{display:flex;align-items:center;gap:18px}
+#count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#count.over{color:var(--bad);font-weight:650}
 #submit{color:white;font-size:16px;border-radius:13px;padding:15px 24px;background:var(--green);gap:10px}
 #submit:hover{background:#004f40;text-decoration:none}
 #submit .icon{width:21px;height:21px}
 .rating{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:14px;border-top:1px solid var(--rule)}
 .rating{margin-top:18px;padding-top:16px}
-.rating button{font:inherit;font-weight:600;color:var(--green);border:1px solid #afc2b8;border-radius:10px;background:white;padding:8px 12px;cursor:pointer}
+.rating button{font:inherit;font-weight:600;color:var(--green);border:1px solid #afc2b8;border-radius:10px;background:var(--card);padding:5px 14px;cursor:pointer}
 .rating button:hover{background:#f1fff4;border-color:var(--green)}
-.rating label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.rating label{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer}
 .rating input{accent-color:var(--green);width:17px;height:17px;flex:none}
 .rating-status:empty{display:none}
 .examples,.sources{gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px}
 .examples{margin:25px 0 0}
 .examples span,.sources span{margin-right:4px}
-.examples button{background:#fff;border:1px solid var(--rule);border-radius:30px;padding:8px 15px;font-weight:550;color:#294640;line-height:1.55}
+.examples button{background:var(--card);border:1px solid var(--rule);border-radius:30px;padding:7px 14px 7px 8px;font-weight:550;color:var(--ink);line-height:1.55;display:inline-flex;align-items:center;gap:8px}
+.examples button small{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--green);background:var(--mint);border-radius:20px;padding:1px 7px}
 .examples button:hover{color:var(--green);border-color:#7ba594;background:#f1fff4}
 .sources{border-top:1px solid var(--rule);margin-top:42px;padding-top:22px;gap:12px}
 .sources a{font-size:15px;font-weight:650;text-decoration:none;color:#435f56}
@@ -60,7 +65,7 @@ form .row{padding:16px 20px 19px 26px}
 footer{margin-top:auto;color:var(--muted);font-size:13px}
 footer .inner{padding:24px 0;border-top:1px solid var(--rule)}
 footer svg{margin-right:5px}
-dialog{border:1px solid var(--rule);border-radius:20px;max-width:min(490px,90%);padding:28px;color:var(--ink)}
+dialog{background:var(--card);border:1px solid var(--rule);border-radius:20px;max-width:min(490px,90%);padding:28px;color:var(--ink)}
 dialog::backdrop{background:#08291f59}
 dialog p,article p,.note{color:var(--muted);margin-top:12px;line-height:1.58}
 dialog button{font-size:28px;line-height:1;width:32px}
@@ -68,20 +73,48 @@ h2{font-size:26px;letter-spacing:-.8px;line-height:1.3}
 #feedback{font-size:15px;color:#914410;margin-top:12px}
 #feedback:empty,#results:empty,[hidden]{display:none!important}
 #results{margin-top:38px;scroll-margin:24px}
-article{background:white;padding:25px 28px;border:1px solid var(--rule);border-radius:18px;margin-top:16px;overflow-wrap:anywhere}
+.summary{display:flex;gap:16px;align-items:flex-start;border-radius:18px;padding:20px 22px;background:var(--none-bg);color:var(--none)}
+.summary .icon{width:30px;height:30px;stroke-width:2.2;margin-top:2px}
+.summary h2{color:inherit}
+.summary p{color:var(--ink);opacity:.82;margin-top:4px}
+.summary.found{background:var(--ok-bg);color:var(--ok)}
+.summary.related{background:var(--warn-bg);color:var(--warn)}
+article .row>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+article .badge{margin-right:0}
+.group{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:30px 0 -4px}
+article.top{border:1.5px solid var(--green);box-shadow:0 10px 30px #294a3914}
+.meter{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.meter i{display:block;width:64px;height:6px;border-radius:6px;background:var(--rule);overflow:hidden}
+.meter i b{display:block;height:100%;background:var(--green);border-radius:6px}
+.meter.related i b{background:#c98a12}
+.skeleton{height:150px;border-radius:18px;margin-top:16px;background:linear-gradient(90deg,var(--card) 25%,var(--none-bg) 50%,var(--card) 75%) 0 0/200% 100%;border:1px solid var(--rule);animation:shine 1.2s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
+article{background:var(--card);padding:25px 28px;border:1px solid var(--rule);border-radius:18px;margin-top:16px;overflow-wrap:anywhere}
 article .row,.links{flex-wrap:wrap;gap:10px 20px;color:var(--muted);font-size:14px}
 h3{font-weight:650;line-height:1.35;font-size:22px;margin-top:14px;letter-spacing:-.3px}
 h3 a{color:var(--ink);text-decoration:none}
 h3 a:hover{text-decoration:underline}
-.badge{font-weight:650;background:#ebeeef;color:#485358;display:inline-block;padding:4px 12px;border-radius:8px;margin-right:10px}
-.badge.red{background:#ffe7e5;color:#a22422}
-.badge.green{background:var(--mint);color:#096139}
+.badge{font-weight:700;background:var(--none-bg);color:var(--none);display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;margin-right:10px;text-transform:capitalize}
+.badge .icon{width:16px;height:16px;stroke-width:2.6}
+.badge.red{background:var(--bad-bg);color:var(--bad)}
+.badge.green{background:var(--ok-bg);color:var(--ok)}
+.badge.amber{background:var(--warn-bg);color:var(--warn)}
 article details{margin-top:12px;color:var(--muted)}
 article summary{cursor:pointer;color:var(--green);font-weight:600}
-.warning{color:#784300;font-size:14px;background:#fff5d9;padding:9px 12px;border-radius:8px}
+.warning{color:var(--warn);font-size:14px;background:var(--warn-bg);margin-top:14px;padding:9px 12px;border-radius:8px}
 .links{margin-top:20px}
 .links a{font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .links .icon{width:17px;height:17px}
+.copied{color:var(--green);font-weight:650}
+@media(prefers-color-scheme:dark){
+ :root{--ink:#e6efeb;--green:#5fd39a;--muted:#a3b5ae;--rule:#2c3d38;--mint:#163a2b;--bg:#0f1a17;--card:#152420;
+  --ok:#7fe0a8;--ok-bg:#163a2b;--warn:#f2c46b;--warn-bg:#3a2e14;--bad:#ff9a8f;--bad-bg:#3d1a17;--none:#b8c7c1;--none-bg:#1d2c28;color-scheme:dark}
+ #submit{background:#1f8a63;color:#fff}#submit:hover{background:#18704f}
+ form{border-color:#35514a;box-shadow:none}.examples button small{color:var(--green)}
+ .sources a{color:var(--muted)}.art{filter:brightness(.92)}
+ textarea::placeholder{color:#7f948d}
+}
 @media(max-width:760px){
  .inner,main{width:calc(100% - 36px)}
  header .inner{height:68px}.brand{font-size:24px;gap:6px}.brand svg{width:34px}
@@ -100,12 +133,21 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  .sources a{font-size:14px}.sources a+a:before{margin-right:12px}
  footer .inner{flex-wrap:wrap;gap:6px;padding:19px 0}
  article{padding:18px}h3{font-size:19px}.links{gap:15px}
+ .summary{padding:16px;gap:12px}.summary .icon{width:24px;height:24px}
+ #count{display:none}
+ .rating label{margin-left:0}
 }
 @media(max-width:380px){h1{font-size:32px}.sources a+a:before{display:none}#submit{padding:12px}.action{font-size:13px}}
 </style>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20Z"/><path d="M12 10v4m0 3h.01"/></symbol>
+ <symbol id="i-found" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-6.5"/></symbol>
+ <symbol id="i-related" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3.5h.01"/></symbol>
+ <symbol id="i-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8.5 11h5"/></symbol>
  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
  <symbol id="external" viewBox="0 0 24 24"><path d="M13 4h7v7m-1-6L9 15m0-10H4v15h15v-5"/></symbol>
  <symbol id="whatsapp" viewBox="0 0 24 24"><path d="M4 17a9.5 9.5 0 1 1 3.5 3L2 22z"/><path fill="currentColor" stroke="none" d="M7 7q1-1 2-.6l1.2 2.8q.2.6-.9 1.5 1 2.4 3.9 3.5l1.1-1.4 3.1 1.4q.5 2.4-2.4 3c-3.2.2-10-5.6-8-10.2Z"/></symbol>
@@ -149,22 +191,25 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  <form>
   <textarea id="query" required maxlength="4000" rows="4" dir="auto" aria-label="WhatsApp forward" placeholder="Paste or type a message here…"></textarea>
   <div class="row">
+   <div class="tools">
    <button type="button" id="paste" class="action"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3"/><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M9 12h6m-6 4h4"/></svg>Paste</button>
    <button type="button" id="clear" class="action" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>Clear</button>
+   <span id="count" aria-live="off"></span>
+   </div>
    <button id="submit" class="action"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><span>Find fact-checks</span></button>
   </div>
  </form>
  <p id="feedback" role="alert"></p>
  <div class="examples">
   <span>Try an example</span>
-  <button lang="hi" data-text="ट्रेन की छत पर सफर कर रहे यात्रियों का यह वीडियो भारत का है।">ट्रेन का वीडियो</button>
-  <button data-text="1 Dec 2026 se sabhi online transactions pe 2% charge lagega">2% charge lagega</button>
-  <button data-text="Video of a monkey dancing at Ayodhya Ram Mandir goes viral.">Ayodhya video</button>
-  <button data-text="New ₹1000 currency note issued? Kya ye viral claim false hai?">₹1000 note</button>
-  <button lang="hi" data-text="हर छात्र को केंद्र सरकार की ओर से मुफ्त लैपटॉप मिलेगा।">मुफ्त लैपटॉप</button>
-  <button lang="bn" dir="auto" data-text="শেখ হাসিনাকে ফেরাতে বেনাপোল সীমান্তে ভারতীয় সেনার ৬ হেলিকপ্টার! ভাইরাল ভিডিয়ো দেখুন।">সীমান্তে হেলিকপ্টার</button>
-  <button lang="ta" dir="auto" data-text="பிரதமர் மோடி குடிமக்கள் அனைவருக்கும் 30000 ரூபாய் உதவித்தொகை அறிவித்துள்ளார். பகிரவும்">₹30,000 உதவித்தொகை</button>
-  <button lang="te" dir="auto" data-text="హైదరాబాద్‌లో కారులో ఒక్కరే ప్రయాణిస్తే జరిమానా విధించే కొత్త నిబంధనను తెలంగాణ ప్రభుత్వం అమలు చేయబోతోంది.">కారులో ఒంటరిగా ప్రయాణం</button>
+  <button lang="hi" data-text="ट्रेन की छत पर सफर कर रहे यात्रियों का यह वीडियो भारत का है।"><small>HI</small>ट्रेन का वीडियो</button>
+  <button data-text="1 Dec 2026 se sabhi online transactions pe 2% charge lagega"><small>HINGLISH</small>2% charge lagega</button>
+  <button data-text="Video of a monkey dancing at Ayodhya Ram Mandir goes viral."><small>EN</small>Ayodhya video</button>
+  <button data-text="New ₹1000 currency note issued? Kya ye viral claim false hai?"><small>HINGLISH</small>₹1000 note</button>
+  <button lang="hi" data-text="हर छात्र को केंद्र सरकार की ओर से मुफ्त लैपटॉप मिलेगा।"><small>HI</small>मुफ्त लैपटॉप</button>
+  <button lang="bn" dir="auto" data-text="শেখ হাসিনাকে ফেরাতে বেনাপোল সীমান্তে ভারতীয় সেনার ৬ হেলিকপ্টার! ভাইরাল ভিডিয়ো দেখুন।"><small>BN</small>সীমান্তে হেলিকপ্টার</button>
+  <button lang="ta" dir="auto" data-text="பிரதமர் மோடி குடிமக்கள் அனைவருக்கும் 30000 ரூபாய் உதவித்தொகை அறிவித்துள்ளார். பகிரவும்"><small>TA</small>₹30,000 உதவித்தொகை</button>
+  <button lang="te" dir="auto" data-text="హైదరాబాద్‌లో కారులో ఒక్కరే ప్రయాణిస్తే జరిమానా విధించే కొత్త నిబంధనను తెలంగాణ ప్రభుత్వం అమలు చేయబోతోంది."><small>TE</small>కారులో ఒంటరిగా ప్రయాణం</button>
  </div>
  <section id="results" aria-live="polite"></section>
  <div class="sources">
@@ -194,7 +239,7 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  <article>
   <div class="row">
    <div><span class="badge" dir="auto"></span><span class="source"></span></div>
-   <span class="score"></span>
+   <span class="meter"><i><b></b></i><span class="score"></span></span>
   </div>
   <h3 dir="auto"><a target="_blank" rel="noopener"></a></h3>
   <p class="excerpt" dir="auto"></p>
@@ -203,10 +248,12 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
   <div class="links">
    <a target="_blank" rel="noopener">Read fact-check <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
    <a target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#whatsapp"/></svg>Share to WhatsApp</a>
+   <button type="button" class="action copy" style="color:var(--green)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy reply</button>
   </div>
   <div class="rating">
-   <button type="button" data-label="right">Right fact-check</button>
-   <button type="button" data-label="wrong">Wrong</button>
+   <span>Is this the right fact-check?</span>
+   <button type="button" data-label="right">Yes</button>
+   <button type="button" data-label="wrong">No</button>
    <label><input type="checkbox">Share my message to improve PolyFact</label>
   </div>
   <p class="rating-status" role="status"></p>
@@ -232,6 +279,9 @@ function reset() {
   busy(false)
   $('#paste').hidden = !!input.value
   $('#clear').hidden = !input.value
+  const length = input.value.length
+  $('#count').textContent = length ? length.toLocaleString('en-IN') + ' / 4,000' : ''
+  $('#count').classList.toggle('over', length > 3800)
   feedback.textContent = ''
   results.replaceChildren()
 }
@@ -263,7 +313,11 @@ for (const button of document.querySelectorAll('[data-text]')) {
     form.requestSubmit()
   }
 }
-function card(row, query) {
+const FALSE = /false|fake|misleading|scam|hoax|fabricated|altered|edited|satire|फर्जी|फ़र्ज़ी|फेक|भ्रामक|गलत|ग़लत|झूठ|মিথ্যা|ভুয়া|বিভ্রান্তিকর|பொய்|தவறு|தவறான|போலி|తప్పు|ఫేక్|అబద్ధం|తప్పుదోవ|ખોટ|ભ્રામક|ਝੂਠ|ਗੁੰਮਰਾਹ|ತಪ್ಪು|ಸುಳ್ಳು|തെറ്റ്|വ്യാജ|ମିଥ୍ୟା|ଭୁଲ|جھوٹ|گمراہ|दिशाभूल/i
+const MIXED = /partly|partially|half|missing context|mixture|unproven|आंशिक|अधूरा/i
+const TRUE = /^(true|correct|सच|सही|সত্য|உண்மை|నిజం|સાચું|ਸੱਚ|ನಿಜ|സത്യം|ସତ୍ୟ|سچ)$/i
+const icon = id => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
+function card(row, query, top) {
   const article = $('#card').content.firstElementChild.cloneNode(true)
   const find = selector => article.querySelector(selector)
   const badge = find('.badge')
@@ -273,13 +327,20 @@ function card(row, query) {
     find('details').hidden = false
     find('details p').textContent = row.verdict
   } else {
-    badge.textContent = row.verdict || 'See article'
-    if (/false|misleading|fake|फर्जी|फ़र्ज़ी|भ्रामक|गलत|झूठ/i.test(row.verdict)) badge.classList.add('red')
-    else if (/^(true|सच|सही)$/i.test(row.verdict)) badge.classList.add('green')
+    const verdict = row.verdict.trim()
+    const kind = MIXED.test(verdict) ? 'amber' : FALSE.test(verdict) ? 'red' : TRUE.test(verdict) ? 'green' : ''
+    if (kind) badge.classList.add(kind)
+    badge.innerHTML = kind ? icon({red:'i-cross', green:'i-check', amber:'i-alert'}[kind]) : ''
+    badge.append(verdict || 'See article')
   }
   const date = new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})
   find('.source').textContent = [row.source, languageNames[row.lang] || row.lang, date].join(' · ')
-  find('.score').textContent = row.band + ' · Score ' + row.score.toFixed(3)
+  const strong = row.band === 'Fact-check found'
+  find('.meter').classList.toggle('related', !strong)
+  find('.meter b').style.width = Math.round(Math.min(1, Math.max(.08, (row.score - .7) / .25)) * 100) + '%'
+  find('.meter').title = 'Similarity score ' + row.score.toFixed(3) + '. It measures wording, not truth.'
+  find('.score').textContent = (strong ? 'Strong match' : 'Partial match') + ' · ' + row.score.toFixed(2)
+  if (top) article.classList.add('top')
   find('h3 a').textContent = row.title
   find('h3').lang = find('.excerpt').lang = row.lang
   find('.excerpt').textContent = row.excerpt
@@ -288,7 +349,21 @@ function card(row, query) {
     find('.warning').textContent = row.warnings.join('. ') + '. Compare your message with the headline.'
   }
   find('h3 a').href = find('.links a').href = row.url
-  find('.links a:last-child').href = 'https://wa.me/?text=' + encodeURIComponent(row.url)
+  const reply = `Fact-check (${row.source}): ${row.verdict || 'see article'}\n${row.title}\n${row.url}`
+  find('.links a:nth-child(2)').href = 'https://wa.me/?text=' + encodeURIComponent(reply)
+  const copy = find('.copy')
+  copy.onclick = async () => {
+    let done = false
+    try { await navigator.clipboard.writeText(reply); done = true } catch {
+      // Older browsers and embedded views block the async clipboard API.
+      const area = Object.assign(document.createElement('textarea'), {value: reply})
+      area.style.cssText = 'position:fixed;opacity:0'
+      document.body.append(area); area.select()
+      done = document.execCommand('copy'); area.remove()
+    }
+    copy.lastChild.textContent = done ? 'Copied' : 'Copy failed'
+    copy.classList.toggle('copied', done)
+  }
   const rating = find('.rating'), status = find('.rating-status')
   rating.onclick = async event => {
     const label = event.target.dataset.label
@@ -324,6 +399,7 @@ form.onsubmit = async event => {
   pending = new AbortController()
   const {signal} = pending
   busy(true)
+  results.replaceChildren(...[0, 1].map(() => Object.assign(document.createElement('div'), {className:'skeleton'})))
   try {
     const response = await fetch('/api/match', {
       method: 'POST', signal, headers: {'Content-Type':'application/json'},
@@ -331,20 +407,30 @@ form.onsubmit = async event => {
     })
     const data = await response.json()
     if (signal.aborted) return
+    results.replaceChildren()
     if (!response.ok) {
       feedback.textContent = typeof data.detail === 'string' ? data.detail : 'Enter a claim of up to 4,000 characters.'
       return
     }
-    const heading = document.createElement('h2')
-    heading.textContent = data.band
-    const note = document.createElement('p')
-    note.className = 'note'
-    note.textContent = data.results.length
-      ? 'Verdicts apply to the published claims. Check the wording before you share.'
-      : 'No close match in this collection. Try the main claim with names, dates or amounts.'
-    results.append(heading, note, ...data.results.map(row => card(row, query)))
+    const kind = {'Fact-check found':'found', 'Possibly related':'related'}[data.band] || 'none'
+    const summary = document.createElement('div')
+    summary.className = 'summary ' + kind
+    summary.innerHTML = icon('i-' + kind) + '<div><h2></h2><p></p></div>'
+    summary.querySelector('h2').textContent = data.band
+    summary.querySelector('p').textContent = {
+      found: 'A fact-checker has published on this claim. The verdict is theirs. Check that the details match your message.',
+      related: 'These fact-checks cover a similar claim. Compare names, numbers and dates before you rely on them.',
+      none: 'No close match in this collection. That does not mean the message is true. Try the main claim with names, dates or amounts.'
+    }[kind]
+    const cards = data.results.map((row, i) => card(row, query, i === 0))
+    if (cards.length > 1) {
+      const more = Object.assign(document.createElement('p'), {className:'group', textContent:'Other related fact-checks'})
+      cards.splice(1, 0, more)
+    }
+    results.append(summary, ...cards)
     if (results.getBoundingClientRect().top > innerHeight * .55) results.scrollIntoView({block:'start'})
   } catch {
+    if (!signal.aborted) results.replaceChildren()
     if (!signal.aborted) feedback.textContent = 'Could not connect to PolyFact. Check your connection and try again.'
   } finally {
     if (!signal.aborted) busy(false)
