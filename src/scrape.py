@@ -4,7 +4,7 @@ import re
 import time
 from collections import Counter
 from email.utils import parsedate_to_datetime
-from itertools import islice
+from itertools import count, islice
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -26,6 +26,7 @@ EDITIONS = {
 }
 NEWS_CHECKER = ("bn", "mr", "gu", "ta", "ml", "pa", "kn", "as", "ur")
 CRESCENDO = ("as", "bn", "gu", "ml", "mr", "or", "ta")
+EXTENDED = ("or", "as", "pa", "kn", "ur")
 
 
 def request(url):
@@ -125,31 +126,34 @@ def article_label(url):
         return ""
 
 
-def newschecker(lang):
+def newschecker(lang, since=None):
     base = "https://newschecker.in" + ("" if lang == "en" else f"/{lang}")
-    pages = ("per_page=100&page=1", "per_page=100&page=2") if lang in ("hi", "en") else ("per_page=50",)
-    for params in pages:
-        for post in wp_posts(base, params):
-            # This REST field supplies the article's ClaimReview alternateName.
-            reviews = [r for r in post.get("fact_claim") or [] if r.get("claimreviewed")]
-            if not reviews:
-                continue  # weekly roundups, not checks of an individual claim
-            label = single_label(r.get("assessment") for r in reviews)
-            if not label and len(reviews) == 1:
-                label = article_label(post["link"])
-            title = plain(html(post["title"]["rendered"]))
-            excerpt = paragraph(html(post["content"]["rendered"]))
-            yield row(f"nc-{post['id']}", "Newschecker", lang, title, excerpt,
-                      label, post["date"], post["link"])
+    size = 100 if lang in ("hi", "en") else 50
+    pages = 2 if size == 100 or lang in EXTENDED else 1
+    for post in wp_posts(base, size, since, pages):
+        # This REST field supplies the article's ClaimReview alternateName.
+        reviews = [r for r in post.get("fact_claim") or [] if r.get("claimreviewed")]
+        if not reviews:
+            continue  # weekly roundups, not checks of an individual claim
+        label = single_label(r.get("assessment") for r in reviews)
+        if not label and len(reviews) == 1:
+            label = article_label(post["link"])
+        title = plain(html(post["title"]["rendered"]))
+        excerpt = paragraph(html(post["content"]["rendered"]))
+        yield row(f"nc-{post['id']}", "Newschecker", lang, title, excerpt,
+                  label, post["date"], post["link"])
 
 
-def boom_links(lang):
+def boom_links(lang, since=None):
     base = "https://" + ("hindi" if lang == "hi" else "www") + ".boomlive.in"
     seen = set()
-    for path in ("/fact-check/feed", "/fact-check/feed?paged=2", "/fact-check/2", "/fact-check/3"):
+    paths = ("/fact-check/feed", "/fact-check/feed?paged=2", "/fact-check/2", "/fact-check/3")
+    for path in paths[:2] if since else paths:
         data = get(base + path)
         if "feed" in path:
-            links = [plain(t) for t in BeautifulSoup(data, "xml").select("item link")]
+            links = [plain(item.link) for item in BeautifulSoup(data, "xml").select("item")
+                     if not since or not item.pubDate
+                     or parsedate_to_datetime(plain(item.pubDate)).date().isoformat() > since]
         else:
             links = [urljoin(base, a["href"]) for a in html(data).select('a[href*="/fact-check/"]')]
         for link in links:
@@ -158,8 +162,8 @@ def boom_links(lang):
                 yield link
 
 
-def boom(lang):
-    for url in boom_links(lang):
+def boom(lang, since=None):
+    for url in boom_links(lang, since):
         try:
             doc = html(get(url))
         except requests.RequestException as exc:
@@ -178,7 +182,7 @@ def boom(lang):
                       label, published["content"], url)
 
 
-def regional_feed(source, lang):
+def regional_feed(source, lang, since=None):
     bangla = source == "BOOM"
     base = ("https://bangla.boomlive.in/fact-check/" if bangla else
             f"https://www.vishvasnews.com/{EDITIONS[lang]}/")
@@ -191,6 +195,8 @@ def regional_feed(source, lang):
         if not key or not item.pubDate:
             continue
         date = parsedate_to_datetime(plain(item.pubDate)).date().isoformat()
+        if since and date <= since:
+            continue
         body = item.find("encoded") or item.description
         excerpt = paragraph(html(body.get_text())) if body else ""
         prefix = "boom" if bangla else "vn"
@@ -198,11 +204,33 @@ def regional_feed(source, lang):
                   excerpt, article_label(url), date, url)
 
 
-def wp_posts(base, params):
-    for post in json.loads(get(f"{base}/wp-json/wp/v2/posts?{params}")):
-        link = urlsplit(post["link"])
-        if link.scheme == "https" and link.netloc == urlsplit(base).netloc:
-            yield post
+def wp_posts(base, size, since=None, pages=1, params=""):
+    url = f"{base}/wp-json/wp/v2/posts?per_page={size}{params}"
+    if since:
+        url += f"&after={since}T23:59:59"
+    last_id = None
+    for page in count(1):
+        try:
+            posts = json.loads(get(f"{url}&page={page}"))
+        except requests.HTTPError as exc:
+            # A full final page can be followed by WordPress's out-of-range response.
+            if (page > 1 and exc.response.status_code == 400
+                    and exc.response.json().get("code") == "rest_post_invalid_page_number"):
+                break
+            raise
+        if not posts or posts[-1]["id"] == last_id:
+            break  # Some installations ignore the page parameter.
+        last_id = posts[-1]["id"]
+        for post in posts:
+            if since and post["date"][:10] <= since:
+                continue
+            link = urlsplit(post["link"])
+            if link.scheme == "https" and link.netloc == urlsplit(base).netloc:
+                yield post
+        # WordPress lists newest first. Stop at the cutoff even if it ignored "after".
+        done = posts[-1]["date"][:10] <= since if since else page >= pages
+        if len(posts) < size or done:
+            break
 
 
 def wp_row(post, prefix, source, lang, fallback=""):
@@ -213,11 +241,11 @@ def wp_row(post, prefix, source, lang, fallback=""):
                label, post["date"], post["link"])
 
 
-def crescendo(lang):
+def crescendo(lang, since=None):
     # Each edition has its own WordPress post IDs. Never use a topic as a rating.
     base = f"https://{EDITIONS[lang]}.factcrescendo.com"
     categories = ("False", "Misleading", "Altered", "Missing Context", "True", "Partly False")
-    for post in wp_posts(base, "per_page=35"):
+    for post in wp_posts(base, 35, since, pages=2 if lang in EXTENDED else 1):
         classes = post.get("class_list", [])
         if "category-insight" in classes:
             continue
@@ -228,9 +256,9 @@ def crescendo(lang):
             yield item
 
 
-def factly():
+def factly(since=None):
     # Category 308 is Telugu. "Fake News" is the section, not a specific verdict.
-    for post in wp_posts("https://factly.in", "categories=308&per_page=35"):
+    for post in wp_posts("https://factly.in", 35, since, params="&categories=308"):
         if "category-fake-news" not in post.get("class_list", []):
             continue
         review = html(post["content"]["rendered"]).blockquote
@@ -240,12 +268,12 @@ def factly():
         yield wp_row(post, "factly", "Factly", "te", verdict[1] if verdict else "")
 
 
-def nepal():
+def nepal(since=None):
     base = "https://nepalfactcheck.org"
     categories = json.loads(get(base + "/wp-json/wp/v2/categories?per_page=100"))
     labels = {c["id"]: c["name"] for c in categories
               if c["slug"] in ("fake-news", "deceptive-news", "correct-news", "unverified-news")}
-    for post in wp_posts(base, "per_page=50"):
+    for post in wp_posts(base, 50, since):
         classes = post.get("class_list", [])
         if "category-factcheck" not in classes or "category-explainer" in classes:
             continue
@@ -288,7 +316,7 @@ def pib_post(body, date, url):
                excerpt, verdict[0], date, url)
 
 
-def pib():
+def pib(since=None):
     # PIB's HTML can contain only an X widget. Its FAQ lists the official
     # Telegram channel: https://www.pib.gov.in/FAQ_fact.aspx?lang=1&reg=3
     for lang in (1, 2):
@@ -300,7 +328,7 @@ def pib():
                 if item:
                     yield item
     url = "https://t.me/s/PIB_FactCheck"
-    for _ in range(12):
+    for _ in range(2 if since else 12):
         doc = html(get(url))
         for post in reversed(doc.select('[data-post^="PIB_FactCheck/"]')):
             body = post.select_one(".tgme_widget_message_text")
@@ -315,24 +343,28 @@ def pib():
         url = urljoin(url, older["href"])
 
 
-def sources(include_original):
+def sources(include_original, since=None):
+    # The original sample quotas must not truncate a refresh.
+    def limit(count):
+        return None if since else count
+
     if include_original:
         for lang in ("hi", "en"):
-            yield f"Newschecker {lang}", newschecker(lang), 160
+            yield f"Newschecker {lang}", newschecker(lang, since), limit(160)
         for lang in ("hi", "en"):
-            yield f"BOOM {lang}", boom(lang), 24
-        yield "PIB", pib(), 50
+            yield f"BOOM {lang}", boom(lang, since), limit(24)
+        yield "PIB", pib(since), limit(50)
     for lang in NEWS_CHECKER:
-        yield f"Newschecker {lang}", newschecker(lang), 30
-    yield "BOOM bn", regional_feed("BOOM", "bn"), 5
+        yield f"Newschecker {lang}", newschecker(lang, since), limit(100 if lang in EXTENDED else 30)
+    yield "BOOM bn", regional_feed("BOOM", "bn", since), limit(5)
     for lang in EDITIONS:
         if lang != "kn":
-            limit = 8 if lang in ("te", "or") else 3
-            yield f"Vishvas News {lang}", regional_feed("Vishvas News", lang), limit
+            quota = 8 if lang in ("te", "or") else 3
+            yield f"Vishvas News {lang}", regional_feed("Vishvas News", lang, since), limit(quota)
     for lang in CRESCENDO:
-        yield f"Fact Crescendo {lang}", crescendo(lang), 26 if lang == "or" else 4
-    yield "Factly te", factly(), 25
-    yield "Nepal Factcheck ne", nepal(), 30
+        yield f"Fact Crescendo {lang}", crescendo(lang, since), limit(70 if lang in EXTENDED else 4)
+    yield "Factly te", factly(since), limit(25)
+    yield "Nepal Factcheck ne", nepal(since), limit(30)
 
 
 def print_counts(rows):

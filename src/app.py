@@ -5,15 +5,17 @@ import os
 import sys
 import time
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import uuid4
 from zipfile import BadZipFile
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from requests import RequestException
 
+from src import feedback, media, whatsapp
 from src.clean import clean
 from src.embed import ROOT, BudgetExceeded
 from src.index import Index
@@ -44,15 +46,26 @@ logger.setLevel(logging.INFO)
 logger.propagate = False
 
 app = FastAPI(title="PolyFact")
+app.include_router(media.router)
+app.include_router(whatsapp.router)
 try:
     engine = Index()
 except (OSError, ValueError, KeyError, EOFError, BadZipFile):
     logging.getLogger(__name__).error("Could not load the index. Check the corpus and rebuild the index.")
     engine = None
+app.state.get_engine = lambda: engine
 
 
 class Forward(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
+
+
+class Feedback(Forward):
+    factcheck_id: str
+    score: float = Field(ge=-1, le=1)
+    band: Literal["Fact-check found", "Possibly related", "No fact-check found"]
+    label: Literal["right", "wrong"]
+    share: StrictBool = False
 
 
 async def check_limit(ip):
@@ -77,8 +90,9 @@ async def log_request(request: Request, call_next):
     status = 500
     try:
         response = None
-        if request.method == "POST" and path == "/api/match":
-            fields.update(top_score=None, band=None, lang=None)
+        if request.method == "POST" and path in ("/api/match", "/api/feedback"):
+            if path == "/api/match":
+                fields.update(top_score=None, band=None, lang=None)
             response = await check_limit(ip)
         if response is None:
             response = await call_next(request)
@@ -113,6 +127,16 @@ def health():
 def ready():
     if engine is None or not engine.ready():
         raise HTTPException(503, "Index unavailable.")
+    return {"status": "ok"}
+
+
+@app.post("/api/feedback")
+def give_feedback(message: Feedback):
+    if engine is None:
+        raise HTTPException(503, UNAVAILABLE)
+    if not any(row["id"] == message.factcheck_id for row in engine.rows):
+        raise HTTPException(422, "Unknown fact-check.")
+    feedback.save(message)
     return {"status": "ok"}
 
 

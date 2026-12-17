@@ -47,17 +47,20 @@ class QdrantStore:
             scores[row] = max(scores.get(row, -1.0), min(hit.score, 1.0))
         return sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))[:k]
 
+    def upsert(self, vectors, positions):
+        # Flatten in row order so each point ID is 2 * row_idx + variant.
+        ids = [2 * i + variant for i in positions for variant in (0, 1)]
+        self.client.upload_collection(
+            COLLECTION, vectors=vectors.reshape(len(ids), DIM), ids=ids,
+            payload=({"row_idx": i // 2} for i in ids), wait=True,
+        )
+
     def migrate(self, vectors):
         if not self.client.collection_exists(COLLECTION):
             self.client.create_collection(
                 COLLECTION, vectors_config=models.VectorParams(size=DIM, distance=models.Distance.COSINE)
             )
-        # Flatten in row order so each point ID is 2 * row_idx + variant.
-        ids = range(len(vectors) * 2)
-        self.client.upload_collection(
-            COLLECTION, vectors=vectors.reshape(len(ids), DIM), ids=ids,
-            payload=({"row_idx": i // 2} for i in ids), wait=True,
-        )
+        self.upsert(vectors, range(len(vectors)))
         # A smaller replacement corpus must not leave hits for removed rows.
         self.client.delete(COLLECTION, models.Filter(must=[
             models.FieldCondition(key="row_idx", range=models.Range(gte=len(vectors)))

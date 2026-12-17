@@ -21,13 +21,17 @@ def corpus():
     return [json.loads(line) for line in (DATA / "factchecks.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-def build():
-    rows = corpus()
+def documents(rows):
     texts = []
     for row in rows:
         title = row["title"]
         texts.extend([title, (title + " " + row["excerpt"]).strip()])
-    vectors = embed(texts).reshape(len(rows), 2, -1)
+    return texts
+
+
+def build():
+    rows = corpus()
+    vectors = embed(documents(rows)).reshape(len(rows), 2, -1)
     np.savez(DATA / "index.npz", ids=[row["id"] for row in rows], vectors=vectors)
     print(f"Indexed {len(rows)} fact-checks, matrix {vectors.shape}")
     # Warm the demo cache from the example buttons shown on the page.
@@ -36,12 +40,12 @@ def build():
 
 
 class Index:
-    def __init__(self):
+    def __init__(self, *, local=False):
         self.rows = corpus()
         with np.load(DATA / "index.npz") as index:
             if index["ids"].tolist() != [row["id"] for row in self.rows]:
                 raise ValueError("Corpus changed. Rebuild with python -m src.index")
-            url = os.getenv("QDRANT_URL")
+            url = None if local else os.getenv("QDRANT_URL")
             self.store = QdrantStore(url) if url else NumpyStore(index["vectors"])
 
     @property

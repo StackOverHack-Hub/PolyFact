@@ -1,0 +1,48 @@
+name: Refresh fact-checks
+
+on:
+  schedule:
+    - cron: "0 21 * * *"  # 02:30 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: data-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: production
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Include pending data from earlier runs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git show-ref --verify --quiet refs/remotes/origin/data-refresh; then
+            git diff --quiet origin/production...origin/data-refresh -- . ':!data/factchecks.jsonl' ':!data/index.npz'
+            git merge --no-edit origin/data-refresh
+          fi
+      - name: Refresh corpus and index
+        env:
+          BHARATGEN_API_KEY: ${{ secrets.BHARATGEN_API_KEY }}
+          GOOGLE_FACTCHECK_API_KEY: ${{ secrets.GOOGLE_FACTCHECK_API_KEY }}
+          REFRESH_MAX_NEW: ${{ vars.REFRESH_MAX_NEW }}
+        run: python -m src.refresh
+      - name: Publish changed files for review
+        run: |
+          git add data/factchecks.jsonl data/index.npz
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh fact-check corpus and index"
+            git push origin HEAD:refs/heads/data-refresh
+          fi

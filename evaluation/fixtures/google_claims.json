@@ -1,0 +1,29 @@
+{
+  "claims": [
+    {
+      "text": "Schools will close on Monday",
+      "claimReview": [
+        {
+          "publisher": {"name": "Example Checks"},
+          "url": "https://example.org/schools",
+          "title": "Schools remain open on Monday",
+          "reviewDate": "2026-05-13T04:30:00Z",
+          "textualRating": "False",
+          "languageCode": "en"
+        },
+        {"url": "https://example.org/second-review"}
+      ]
+    },
+    {
+      "text": "Rail fares are unchanged",
+      "claimReview": [{
+        "publisher": {"name": "Example Checks"},
+        "url": "https://example.org/fares",
+        "reviewDate": "2026-05-14T09:20:00Z",
+        "textualRating": "True"
+      }]
+    },
+    {"text": "No published review"}
+  ],
+  "nextPageToken": "example-page-2"
+}

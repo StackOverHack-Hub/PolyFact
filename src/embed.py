@@ -1,10 +1,11 @@
-"""The only model client. Cache normalized vectors, never messages or credentials."""
+"""Param 2 client. Cache normalized vectors, never messages or credentials."""
 import hashlib
 import json
 import os
 import sqlite3
 import time
 from contextlib import closing
+from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,8 @@ MODEL = "param2-embedding"
 ENDPOINT = "https://api-3cf4b59f.bharatgen.com/v1/embeddings"
 CACHE = ROOT / ".cache"
 DIM = 2048
+# Per-context usage lets a refresh report its own calls, even with shared Redis counters.
+tokens_used = ContextVar("tokens_used", default=0)
 
 
 class BudgetExceeded(RuntimeError):
@@ -51,6 +54,7 @@ def _request(session, texts, fast=False):
                 usage = payload.get("usage") or {}
                 tokens = usage.get("total_tokens", usage.get("prompt_tokens"))
                 if tokens:
+                    tokens_used.set(tokens_used.get() + tokens)
                     _tokens(tokens)
                 data = sorted(payload["data"], key=lambda item: item.get("index", 0))
                 matrix = np.asarray([item["embedding"] for item in data], dtype=np.float32)

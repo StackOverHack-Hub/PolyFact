@@ -28,6 +28,20 @@ def incr(key: str, amount: int, ttl: int) -> int:
         except RedisError:
             raise RuntimeError("Counter store unavailable") from None
 
+    return _local_incr(key, amount, ttl)
+
+
+def first_seen(key: str, ttl: int) -> bool:
+    """Claim a webhook once. Retries must not extend its lifetime."""
+    if url := os.getenv("REDIS_URL"):
+        try:
+            return bool(_redis(url).set(key, 1, nx=True, ex=ttl))
+        except RedisError:
+            raise RuntimeError("Counter store unavailable") from None
+    return _local_incr(key, 1, ttl) == 1
+
+
+def _local_incr(key, amount, ttl):
     global _next_cleanup
     now = time.time()
     with _lock:
@@ -35,9 +49,11 @@ def incr(key: str, amount: int, ttl: int) -> int:
             for old in [k for k, (_, expiry) in _counters.items() if expiry <= now]:
                 del _counters[old]
             _next_cleanup = now + 60
-        count = _counters.get(key, (0, 0))[0] + amount
-        _counters[key] = (count, now + ttl)
-        return count
+        count, expiry = _counters.get(key, (0, 0))
+        if expiry <= now:
+            count, expiry = 0, now + ttl
+        _counters[key] = (count + amount, expiry)
+        return count + amount
 
 
 def retry_after(ip: str) -> int:

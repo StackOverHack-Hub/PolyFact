@@ -1,7 +1,10 @@
 """Offline HTTP tests against a three-row index built with the fake embedder."""
+import hashlib
 import json
 import os
+import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,7 +13,7 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 with patch.dict(os.environ, POLYFACT_FAKE_EMBED="1", SENTRY_DSN="", QDRANT_URL=""):
-    from src import app, index, ops
+    from src import app, feedback, index, ops
     from src.embed import BudgetExceeded
 
 TITLE = "Schools will close on Monday"
@@ -61,6 +64,30 @@ class ApiTests(unittest.TestCase):
     def test_invalid_queries(self):
         for query in ("", "🛑 !!!", "$%#"):
             self.assertEqual(self.post(query).status_code, 422)
+
+    def test_feedback_requires_consent_to_save_text(self):
+        query = f"Forwarded: {TITLE} https://example.org"
+        body = dict(query=query, factcheck_id="b", score=0.9, band="Fact-check found", label="right")
+        path = Path(self.enterContext(TemporaryDirectory())) / "feedback.sqlite"
+        with patch.object(feedback, "DB", path):
+            for change in [dict(label="bad"), dict(factcheck_id="missing"), dict(share="true")]:
+                self.assertEqual(self.client.post("/api/feedback", json=body | change).status_code, 422)
+            self.assertFalse(path.exists())
+            for change in [{}, dict(share=False), dict(share=True, label="wrong")]:
+                self.assertEqual(self.client.post("/api/feedback", json=body | change).status_code, 200)
+            self.assertEqual(len(feedback.shared_labels()), 1)
+            with closing(sqlite3.connect(path)) as db:
+                rows = db.execute("SELECT query_hash, query, label FROM feedback ORDER BY rowid").fetchall()
+        digest = hashlib.sha256(TITLE.encode()).hexdigest()
+        self.assertEqual(rows, [(digest, None, "right"), (digest, None, "right"), (digest, query, "wrong")])
+        self.assertNotIn(TITLE, str(self.logs.output))
+
+    @patch.dict(os.environ, RATE_PER_MINUTE="1")
+    def test_feedback_shares_search_limit(self):
+        self.assertEqual(self.post().status_code, 200)
+        response = self.client.post("/api/feedback", json={})
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Retry-After", response.headers)
 
     def test_unavailable_and_budget(self):
         with patch("src.index.embed", side_effect=RuntimeError(TITLE)):

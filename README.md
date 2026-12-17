@@ -4,7 +4,7 @@
 
 PolyFact is a BharatGen Embeddathon 2026 entry (Problem Statement 1, own problem). You can paste a forward in any of India’s 22 scheduled languages or English, including text in Roman script. PolyFact searches **published** fact-checks from seven publishers. The closest match can be in another language. It shows the publisher's own verdict, the date and a link. When nothing is close enough, it says **"No fact-check found"**.
 
-PolyFact does not decide what is true. Every verdict on screen comes from a fact-checker. The only model in the product is **Param 2 Embedding**. PolyFact uses no LLM, translation model, transliteration model or other embedder.
+PolyFact does not decide what is true. Every verdict on screen comes from a fact-checker. **Param 2 Embedding** is the only model in the hackathon entry and in the default configuration. The [production branch](#production-branch) also has an optional media mode.
 
 ![PolyFact matching a Hinglish forward to an English Newschecker article](extra/demo-hinglish.jpg)
 
@@ -22,10 +22,8 @@ Most misinformation in India travels as WhatsApp forwards. These forwards are no
 
 ## Future plans
 
-- A WhatsApp tipline bot: forward a message to a number, get the matching fact-check link back (same matcher, no text generation).
-- A daily refresh of the fact-check index from all publishers, and more publishers per language (especially Manipuri, which is the weakest language on the IN22 benchmark).
+- More publishers per language, especially for Manipuri, the weakest language on the IN22 benchmark.
 - Clustering incoming forwards with Param 2 to show fact-checkers which unchecked claims are spreading fastest.
-- Image forwards through OCR, if a rules-compliant non-AI OCR option is available.
 
 ## How it works
 
@@ -41,15 +39,18 @@ Most misinformation in India travels as WhatsApp forwards. These forwards are no
 
 ## Every model call
 
-There are exactly two kinds of model calls. Both go to **Param 2 Embedding** (`POST https://api-3cf4b59f.bharatgen.com/v1/embeddings`, model `param2-embedding`). The only client is `src/embed.py`.
+All embedding calls use **Param 2 Embedding** (`POST https://api-3cf4b59f.bharatgen.com/v1/embeddings`, model `param2-embedding`) through `src/embed.py`. The two optional media models run locally.
 
-| # | When | What is embedded | Code |
+| # | When | Model input | Code |
 |---|---|---|---|
 | 1 | Offline, when the index is built | Each fact-check headline, and headline + first paragraph. Also all eight example forwards on the page, to warm the cache. | `src/index.py` `build()` |
 | 1b | Offline, during evaluation only (not part of the product) | Both sides of the Kazemi et al. claim pairs, the test forwards, the IN22-Gen and IN22-Hinglish benchmark sentences, and the 26 language-probe sentences | `evaluation/kazemi.py`, `evaluation/run_eval.py`, `evaluation/benchmarks/*.py`, `evaluation/language_probe.py` |
-| 2 | At query time | The cleaned forward | `src/match.py` → `Index.search()` |
+| 1c | Production refresh | Param 2 embeds the headline and the headline plus excerpt for each new or retitled check | `src/refresh.py` |
+| 2 | At query time, including WhatsApp | Param 2 embeds the cleaned forward | `src/match.py` → `Index.search()` |
+| 3 | Production only, `ENABLE_MEDIA=1` | Tesseract OCR reads text from an image | `src/media.py` → `ocr()` |
+| 4 | Production only, `ENABLE_MEDIA=1` | Whisper transcribes audio from a recording or video | `src/media.py` → `transcribe()` |
 
-Nothing else in the product calls a model. BM25 (used only as the evaluation baseline), the forward cleaner and the warnings are plain code, not models. No translation or transliteration model is used. The disk cache (`.cache/`) stores embeddings by SHA-256 of model + text. Concurrent requests for the same uncached text can each call the API.
+BM25, the forward cleaner and the warnings use plain code. PolyFact uses no translation or transliteration model. The disk cache (`.cache/`) stores embeddings by SHA-256 of model + text. Concurrent requests for the same uncached text can each call the API.
 
 The coding assistants used to write this repository (Claude and OpenAI Codex) are build tools only. They are not part of the product, and the product never calls them.
 
@@ -92,12 +93,52 @@ Repeat these steps after you rebuild the index. Compose keeps the Qdrant collect
 | `POLYFACT_DATA_DIR` | Corpus, thresholds and index directory. Defaults to `data/` |
 | `QDRANT_URL` | Use Qdrant instead of local NumPy search. Compose sets this URL |
 | `REDIS_URL` | Share counters across workers. Compose sets this URL. Otherwise each process counts separately |
-| `RATE_PER_MINUTE`, `RATE_PER_DAY` | 20 and 300 match requests per IP in fixed windows |
+| `RATE_PER_MINUTE`, `RATE_PER_DAY` | 20 and 300 requests in fixed windows. Search and feedback share a limit per IP. WhatsApp uses a separate limit per sender |
 | `TRUST_PROXY` | Set to `1` only behind a trusted proxy that overwrites `X-Forwarded-For` |
 | `DAILY_TOKEN_BUDGET` | API tokens per UTC day. `0` means unlimited. Calls in progress can exceed the limit |
 | `SENTRY_DSN` | Enable Sentry error reports without request bodies. Off by default |
 | `WEB_CONCURRENCY` | Gunicorn workers in the container. Defaults to 2 |
 | `POLYFACT_FAKE_EMBED` | Set to `1` for deterministic offline tests. Use a separate test index |
+
+### Refresh the index
+
+Run `python -m src.refresh` from a checkout with a writable data directory. The command uses the latest date in the corpus minus three days as an exclusive cutoff. It reuses the scraper's robots.txt checks and request delay.
+
+Set `GOOGLE_FACTCHECK_API_KEY` to search Google Fact Check Tools in 13 languages. The [Google API](https://developers.google.com/fact-check/tools/api/reference/rest/v1alpha1/claims/search) accepts `maxAgeDays` and requires a query or publisher filter. PolyFact tries `query=*` first. If the first page is empty or the API rejects that query with HTTP 400, it searches by publisher domain. Google does not document wildcard coverage.
+
+The refresh checks URLs before IDs. It keeps existing IDs and row order, updates changed titles and appends new checks. Only new and retitled checks need embeddings. If the count of new checks exceeds `REFRESH_MAX_NEW` (default 500), the command exits before embedding or replacing either data file. Review the source counts and token use in `.cache/refresh.jsonl`.
+
+The command stages both data files and updates Qdrant if `QDRANT_URL` is set. Stop serving queries while you update a shared collection. Restart the app with the matching files after a refresh. If a remote write fails, use `python -m src.vectorstore migrate` to restore Qdrant from the local index.
+
+For GitHub Actions, set the repository secret `BHARATGEN_API_KEY` and optionally `GOOGLE_FACTCHECK_API_KEY`. You can set `REFRESH_MAX_NEW` as a repository variable. GitHub requires [the workflow on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) for scheduled runs. The workflow checks out `production` at 21:00 UTC (02:30 IST) each day or on manual dispatch. It carries forward pending data and uses `GITHUB_TOKEN` to push changes only to `data-refresh`. Review that branch before merging. Rebuild the app and migrate Qdrant after deploying a new snapshot.
+
+### Feedback and recalibration
+
+Select **Right fact-check** or **Wrong** on a result. By default, `POST /api/feedback` saves a SHA-256 hash of the cleaned query, the time, fact-check ID, score, band and label in `.cache/feedback.sqlite`. The query column stays NULL unless the user selects **Share my message to improve PolyFact**. This stores the original message. Restrict access to the database. Compose keeps it in the `app_cache` volume across app rebuilds.
+
+Run `python -m evaluation.recalibrate` in a checkout with at least 30 labels that include shared text. For Compose, use a SQLite backup of the container's `/app/.cache/feedback.sqlite` in the checkout's `.cache/` directory. The older half sets the cutoffs. HIGH is the lowest observed score with at least 90% precision. LOW is the fifth percentile of scores marked right. The newer half measures precision and recall at both cutoffs. Languages with at least 50 shared labels get separate rows, grouped by the language of the matched fact-check. The command prints the report and writes `evaluation/recalibration.md`. It leaves `data/thresholds.json` unchanged.
+
+### WhatsApp tipline
+
+1. Create a Meta developer app and add WhatsApp. Connect a business number and obtain a Cloud API access token with permission to send messages.
+2. Set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_APP_SECRET`. Choose a private value for `WHATSAPP_VERIFY_TOKEN`. Set `WHATSAPP_GRAPH_VERSION` if you need a version other than `v21.0`.
+3. Start the app behind HTTPS. In Meta, set the callback URL to `https://your-host/whatsapp/webhook`. Enter the same verify token. Subscribe to the `messages` field. Disable request body and query string logging on the proxy to protect messages and the verify token.
+4. Send a text forward to the number. The bot uses the same matcher as the website. It returns the band and up to three checks with publisher links.
+
+If a required variable is empty, both webhook routes return 404. The app checks the signature on the raw request before it queues the job. It ignores repeated message IDs for 24 hours and limits requests by a hash of the sender ID. Use Redis to share these checks across workers.
+
+### Images, voice and video
+
+**Media is off by default and is available only on the production branch.** `ENABLE_MEDIA=1` adds Tesseract OCR and Whisper speech models. This is outside the hackathon one-model rule.
+
+```bash
+docker build --target media -t polyfact-media .
+docker run --rm --env-file .env -e ENABLE_MEDIA=1 -p 8000:8000 polyfact-media
+```
+
+For a local installation, install ffmpeg, Tesseract and its language packs. Run `python -m pip install -r requirements-media.txt`. Set `ENABLE_MEDIA=1` and restart the app. `OCR_LANGS` defaults to `hin+eng+ben+tam+tel+mar+guj+kan+mal+pan+ori+urd`. Faster-whisper uses CPU int8 and defaults to `WHISPER_MODEL=small`. The first transcription can download the model.
+
+When `GET /api/config` reports that media is enabled, choose an image, audio file or video. `POST /api/extract` accepts a multipart field named `file`. Check the returned text, edit it and select **Find fact-checks**. WhatsApp sends extracted text straight to the matcher. The limit is 20 MB per file and two minutes of audio, including video soundtracks. Temporary files are removed after processing.
 
 ## Data
 
@@ -209,7 +250,7 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 
 - 111 forwards is a small test set, with only 1 to 3 forwards for most regional languages. The dev/test split for the bands has only 34 to 35 forwards each.
 - Article counts and dates vary by language. Some regional feeds contain older checks.
-- We do not handle images, video, audio or OCR. Most fact-checks here are about videos, so the forward has to describe the claim in text.
+- The hackathon entry accepts text only. The optional production mode reads image text and transcribes speech. It cannot verify visual content.
 - Nine scheduled languages have no articles in this snapshot. Queries in those languages rely on cross-language matches.
 
 ## Languages tested
@@ -221,11 +262,12 @@ The design is strict on purpose: "Fact-check found" was never wrong in our tests
 ## Repository layout
 
 ```
-src/            clean.py, embed.py, index.py, vectorstore.py, match.py, scrape.py, app.py, ops.py, static/index.html
+src/            clean.py, embed.py, index.py, vectorstore.py, match.py, scrape.py, refresh.py,
+                app.py, ops.py, feedback.py, whatsapp.py, media.py, static/index.html
 data/           factchecks.jsonl, index.npz, thresholds.json
 evaluation/     queries.csv, outputs.csv, results.md, run_eval.py, bm25.py,
                 kazemi.py, kazemi_results.md, calibrate_forwards.py, forward_calibration.md,
-                language_probe.py, language_coverage.md, test_*.py
+                language_probe.py, language_coverage.md, recalibrate.py, fixtures/, test_*.py
 evaluation/benchmarks/  kazemi_claim_matching.py, in22_crosslingual.py, hinglish_roman.py,
                 RESULTS.md, per-item CSVs (IDs and scores only, no dataset text)
 extra/          screenshots

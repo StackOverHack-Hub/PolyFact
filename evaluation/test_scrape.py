@@ -9,6 +9,31 @@ from src import scrape
 
 
 class ScrapeTests(unittest.TestCase):
+    def test_extended_editions_read_second_page(self):
+        for lang in ("or", "as", "pa", "kn", "ur"):
+            odia = lang == "or"
+            base = "https://odia.factcrescendo.com" if odia else f"https://newschecker.in/{lang}"
+            old = dict(id=1, date="2026-12-14", link=base + "/old/", class_list=["category-insight"])
+            post = dict(id=2, date="2026-12-15", link=base + "/new/", title={"rendered": "New"},
+                        content={"rendered": "<p>Claim</p>"}, class_list=["category-false"],
+                        fact_claim=[dict(claimreviewed="Claim", assessment="False")])
+            pages = [json.dumps([old] * (35 if odia else 50)), json.dumps([post])]
+            with self.subTest(lang=lang), patch.object(scrape, "get", side_effect=pages) as get, \
+                    patch.object(scrape, "article_label", return_value=""):
+                source = scrape.crescendo if odia else scrape.newschecker
+                item, = source(lang)
+                self.assertEqual((item["lang"], item["title"], item["verdict"]), (lang, "New", "False"))
+                self.assertIn("&page=2", get.call_args.args[0])
+
+    def test_refresh_paginates_past_sample_quota_and_ignores_old_rows(self):
+        base = "https://example.org"
+        posts = [dict(id=i, date="2026-12-15", link=f"{base}/{i}") for i in range(5)]
+        posts[0]["date"] = "2026-12-14"
+        pages = [json.dumps(posts[i:i + 2]) for i in range(0, 5, 2)]
+        with patch.object(scrape, "get", side_effect=pages) as get:
+            self.assertEqual(list(scrape.wp_posts(base, 2, since="2026-12-14")), posts[1:])
+            self.assertIn("after=2026-12-14T23:59:59&page=3", get.call_args.args[0])
+
     def test_redirect_checks_destination_robots_before_fetch(self):
         start = "https://first.example/feed"
         redirect = Mock(is_redirect=True, headers={"Location": "https://second.example/private"})

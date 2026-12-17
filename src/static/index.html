@@ -41,6 +41,15 @@ form .row{padding:16px 20px 19px 26px}
 #submit{color:white;font-size:16px;border-radius:13px;padding:15px 24px;background:var(--green);gap:10px}
 #submit:hover{background:#004f40;text-decoration:none}
 #submit .icon{width:21px;height:21px}
+#upload,.rating{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:14px;border-top:1px solid var(--rule)}
+#upload{padding:14px 20px;justify-content:space-between}
+#file{max-width:100%}
+.rating{margin-top:18px;padding-top:16px}
+.rating button,#file::file-selector-button{font:inherit;font-weight:600;color:var(--green);border:1px solid #afc2b8;border-radius:10px;background:white;padding:8px 12px;cursor:pointer}
+.rating button:hover,#file::file-selector-button:hover{background:#f1fff4;border-color:var(--green)}
+.rating label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.rating input{accent-color:var(--green);width:17px;height:17px;flex:none}
+.rating-status:empty{display:none}
 .examples,.sources{gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px}
 .examples{margin:25px 0 0}
 .examples span,.sources span{margin-right:4px}
@@ -146,6 +155,10 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
    <button type="button" id="clear" class="action" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>Clear</button>
    <button id="submit" class="action"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><span>Find fact-checks</span></button>
   </div>
+  <label id="upload" hidden>
+   <input type="file" id="file" accept="image/*,audio/*,video/*">
+   Extract text from an image, audio or video · 20 MB max · 2 min of audio
+  </label>
  </form>
  <p id="feedback" role="alert"></p>
  <div class="examples">
@@ -181,6 +194,7 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
  <p>You may find a fact-check in another language. Coverage varies by language. PolyFact shows the publisher’s original text.</p>
  <p>The score measures how closely the texts match. A high score does not tell you whether the claim is true. Each verdict comes from the publisher and applies to the claim in the article.</p>
  <p>Check the dates, numbers and wording before you share. A missing result only means this collection has no close match.</p>
+ <p>When you rate a result, PolyFact saves your rating and a hash of the cleaned message. It saves the original message only if you select “Share my message to improve PolyFact”.</p>
 </dialog>
 <template id="card">
  <article>
@@ -196,6 +210,12 @@ article summary{cursor:pointer;color:var(--green);font-weight:600}
    <a target="_blank" rel="noopener">Read fact-check <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
    <a target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#whatsapp"/></svg>Share to WhatsApp</a>
   </div>
+  <div class="rating">
+   <button type="button" data-label="right">Right fact-check</button>
+   <button type="button" data-label="wrong">Wrong</button>
+   <label><input type="checkbox">Share my message to improve PolyFact</label>
+  </div>
+  <p class="rating-status" role="status"></p>
  </article>
 </template>
 <script>
@@ -208,9 +228,9 @@ const languageNames = {
   sat:'Santali', sd:'Sindhi', ta:'Tamil', te:'Telugu', ur:'Urdu'
 }
 let pending
-function busy(value) {
+function busy(value, label = 'Searching…') {
   $('#submit').disabled = value
-  $('#submit span').textContent = value ? 'Searching…' : 'Find fact-checks'
+  $('#submit span').textContent = value ? label : 'Find fact-checks'
   results.setAttribute('aria-busy', String(value))
 }
 function reset() {
@@ -242,6 +262,43 @@ $('#paste').onclick = async () => {
 }
 $('#help').onclick = () => $('dialog').showModal()
 $('#close').onclick = () => $('dialog').close()
+fetch('/api/config').then(response => response.json()).then(config => {
+  $('#upload').hidden = config.media !== true
+}).catch(() => {}) // Text search works even when configuration is unavailable.
+$('#file').onchange = async event => {
+  const file = event.target.files[0]
+  if (!file) return
+  event.target.value = ''
+  reset()
+  if (file.size > 20 * 1024 * 1024) {
+    feedback.textContent = 'Choose a file of up to 20 MB.'
+    return
+  }
+  const body = new FormData()
+  body.append('file', file)
+  pending = new AbortController()
+  const {signal} = pending
+  busy(true, 'Extracting text…')
+  try {
+    const response = await fetch('/api/extract', {method:'POST', body, signal})
+    const data = await response.json()
+    if (signal.aborted) return
+    if (!response.ok || !data.text?.trim()) {
+      feedback.textContent = typeof data.detail === 'string' ? data.detail : 'No text found. Paste or type a claim.'
+      return
+    }
+    input.value = data.text
+    reset()
+    input.focus()
+    feedback.textContent = input.value.length > input.maxLength
+      ? 'Shorten the text to 4,000 characters before searching.'
+      : 'Check the extracted text and edit it before you search.'
+  } catch {
+    if (!signal.aborted) feedback.textContent = 'Could not read the file. Paste or type a claim.'
+  } finally {
+    if (!signal.aborted) busy(false)
+  }
+}
 for (const button of document.querySelectorAll('[data-text]')) {
   button.onclick = () => {
     input.value = button.dataset.text
@@ -249,7 +306,7 @@ for (const button of document.querySelectorAll('[data-text]')) {
     form.requestSubmit()
   }
 }
-function card(row) {
+function card(row, query) {
   const article = $('#card').content.firstElementChild.cloneNode(true)
   const find = selector => article.querySelector(selector)
   const badge = find('.badge')
@@ -275,19 +332,45 @@ function card(row) {
   }
   find('h3 a').href = find('.links a').href = row.url
   find('.links a:last-child').href = 'https://wa.me/?text=' + encodeURIComponent(row.url)
+  const rating = find('.rating'), status = find('.rating-status')
+  rating.onclick = async event => {
+    const label = event.target.dataset.label
+    if (!label) return
+    const share = find('.rating input').checked
+    const controls = rating.querySelectorAll('button,input')
+    controls.forEach(control => control.disabled = true)
+    status.textContent = 'Saving…'
+    try {
+      const response = await fetch('/api/feedback', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({query, factcheck_id:row.id, score:row.score, band:row.band, label, share})
+      })
+      if (!response.ok) throw new Error()
+      rating.hidden = true
+      status.textContent = share ? 'Thanks for sharing your feedback and message.' : 'Thanks. We saved your feedback without the message text.'
+    } catch {
+      status.textContent = 'Could not save your feedback. Try again later.'
+      controls.forEach(control => control.disabled = false)
+    }
+  }
   return article
 }
 form.onsubmit = async event => {
   event.preventDefault()
   reset()
-  if (!input.value.trim()) { input.focus(); return }
+  const query = input.value
+  if (!query.trim()) { input.focus(); return }
+  if (query.length > input.maxLength) {
+    feedback.textContent = 'Shorten the text to 4,000 characters before searching.'
+    return
+  }
   pending = new AbortController()
   const {signal} = pending
   busy(true)
   try {
     const response = await fetch('/api/match', {
       method: 'POST', signal, headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({query:input.value})
+      body: JSON.stringify({query})
     })
     const data = await response.json()
     if (signal.aborted) return
@@ -302,7 +385,7 @@ form.onsubmit = async event => {
     note.textContent = data.results.length
       ? 'Verdicts apply to the published claims. Check the wording before you share.'
       : 'No close match in this collection. Try the main claim with names, dates or amounts.'
-    results.append(heading, note, ...data.results.map(card))
+    results.append(heading, note, ...data.results.map(row => card(row, query)))
     if (results.getBoundingClientRect().top > innerHeight * .55) results.scrollIntoView({block:'start'})
   } catch {
     if (!signal.aborted) feedback.textContent = 'Could not connect to PolyFact. Check your connection and try again.'
